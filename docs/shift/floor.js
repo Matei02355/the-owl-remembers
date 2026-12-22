@@ -38,9 +38,10 @@ export const stations = [
   },
 ]
 export const racks = [-1, 1].flatMap((x) =>
-  [-1, 1].map((z) => ({ x: x * 4.32, z: z * 5.86, w: 2.55, d: 6.42 }))
+  [-1, 1].map((z) => ({ x: x * 4.32, z: z * 5.86, w: 2.55, d: 6.42 })),
 )
-export const waypoint = (s) => ({ x: s.x + Math.sin(s.yaw) * 2.22, z: s.z + Math.cos(s.yaw) * 2.22 })
+export const waypoint = (s) =>
+  s.id === 4 ? { x: s.x, z: s.z } : { x: s.x + Math.sin(s.yaw) * 2.22, z: s.z + Math.cos(s.yaw) * 2.22 }
 export function walk(p, dx, dz) {
   for (const [key, d] of [
     ['x', dx],
@@ -55,7 +56,7 @@ export function walk(p, dx, dz) {
       stations.some(
         (s) =>
           Math.abs((p.x - s.x) * Math.cos(s.yaw) - (p.z - s.z) * Math.sin(s.yaw)) < 2.64 &&
-          (p.x - s.x) * Math.sin(s.yaw) + (p.z - s.z) * Math.cos(s.yaw) < 1.81
+          (p.x - s.x) * Math.sin(s.yaw) + (p.z - s.z) * Math.cos(s.yaw) < 1.81,
       )
     )
       p[key] = from
@@ -75,8 +76,8 @@ export function lineClear(a, b) {
 // Visibility graph around the actual cabinets, shared by the floor arrows and Bit.
 const corners = racks.flatMap((r) =>
   [-1, 1].flatMap((x) =>
-    [-1, 1].map((z) => ({ x: r.x + x * (r.w / 2 + 0.66), z: r.z + z * (r.d / 2 + 0.66) }))
-  )
+    [-1, 1].map((z) => ({ x: r.x + x * (r.w / 2 + 0.66), z: r.z + z * (r.d / 2 + 0.66) })),
+  ),
 )
 const paths = corners.map((a) => corners.map((b) => (lineClear(a, b) ? distance(a, b) : Infinity)))
 export function route(a, b) {

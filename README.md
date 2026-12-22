@@ -1,18 +1,19 @@
-# Do Not Disturb
+# Do Not Disturb • Finals Week
 
-**[Play the night shift](https://matei02355.github.io/the-owl-remembers/)** · [How Bit plans a repair](docs/shift/dispatch.js) · [How the feed learns](docs/shift/shift.js) · [Controls](#controls)
+**[Play the lab shift](https://matei02355.github.io/the-owl-remembers/)** · [How Bit plans a repair](docs/shift/dispatch.js) · [How the feed learns](docs/shift/shift.js) · [Controls](#controls)
 
-I sit down to finish one task, a group chat lights up, and one quick reply turns into a scroll. In this first-person game I have 90 seconds to get a backup out of a failing data center. There's a phone in my pocket with a game on it.
+I sit down to finish one task, the group chat lights up and a quick reply becomes a long scroll. It’s finals week in Lab 07. My capstone is due in 90 seconds, the CAD server is still in its box and a raccoon has figured out what RAM costs.
 
-![An illuminated aisle of cabinets leading to the network panel with a handheld scanner and Bit hovering beside the operator](media/night-shift.jpg)
+![The finals week title screen in a 3D server hall with Bit, a tiny repair drone](docs/shift/cover.jpg)
 
-## A first shift
+## First shift
 
-Walk down the center aisle to Network. When a personal message arrives, try opening it. Two quick replies lead to **Stack**, a playable game on the phone. Drop a block and watch how much time you spend there. The server clock, battery and heat keep going.
+1. Walk down the center aisle to Network. Open the group chat and reply to Mara. She sends you into **Loops**, a scrollable feed of animated engineering memes. Switch to **Stack** for a block game. The lab clock, core and battery keep ticking. In the results, compare your scrolling time to the total time the phone was open.
+2. Put the phone away. Ask Bit **“What distracts me?”** and **“Best plan?”**. Give the drone one repair with **“Fix power”**, or do everything yourself for more points. Connect matching letters, meet the DC load in kilowatts and time the cooling pumps. **Show kW** checks your math.
+3. After the second repair, a **RAM thief** heads for Rack 04. Follow the red arrows. Catch him before the theft for 250 points. If he gets his paws on the RAM, follow him down a side aisle and recover the stick for 100. He waits at the end of his route. The clock keeps running while you scroll.
+4. Finish all three repairs and approach **04 Uplink**. Select two sticks that add up to the exact memory requirement and install the CAD server. Repeat for the build server. Each stick can be used once. Ask Bit **“Install servers”** for help. Send the lab backup at the same station.
 
-Put the phone away. Ask Bit **“What distracts me?”** and **“Best plan?”**. Give the drone one job, such as **“Fix power”**, and watch it travel to the cabinet. Match the three cable pairs yourself, time the coolant pumps, then head to **04 Uplink** to send the backup. Each station also works manually.
-
-On a second run, use **Quiet**. Personal pings are filtered for 18 seconds. The cooling team's messages still get through. Accepting one takes 12 °C off the core. Sending a backup with no personal opens earns 250 extra points. Your score also reflects speed and consecutive clean repairs. Delegating can save time but pays fewer points.
+On your next attempt, try **Quiet**. Personal pings are filtered for 18 seconds and the cooling crew can still reach you. Accepting a coolant offer takes 12 °C off the core. Keeping the phone closed earns 250 points per completed backup. Your score also reflects speed and consecutive clean repairs.
 
 ## Controls
 
@@ -21,18 +22,22 @@ On a second run, use **Quiet**. Personal pings are filtered for 18 seconds. The 
 | Move or run | WASD or up/down arrows, Shift to run | Left stick |
 | Turn | Drag the view or use left/right arrows | Swipe the room |
 | Toggle automatic steering | R then walk forward | Guide and push the stick up |
-| Use a station | E or click the prompt | Tap the prompt |
+| Use a station, catch the thief or send backup | E or click the prompt | Tap the prompt |
+| Select RAM and install each machine | 1–6 then Space | Tap two sticks, then Install server |
 | Patch cables | 1–3 on the left, 4–6 on the right, or click | Tap matching letters |
 | Power switches | 1–4 or click | Tap to match the required kW |
 | Lock the pressure | Space or click | Tap while the needle is green |
 | Quiet / open alert / radio | Q / F / T | Quiet / alert / Bit chat |
-| Put away, close or pause | Escape | Close or pause button |
+| Open the phone anytime | P | Phone icon |
+| Scroll in Loops | Wheel, ↑ or ↓, F for next | Swipe up or down, or tap arrows |
+| Switch apps or like a clip | Click Chat, Loops, Stack or the heart | Tap the same controls |
+| Put away, close or pause | Escape | Put away, close or pause button |
 
-**Daily run** gives everyone the same UTC date seed, route order, cable pattern, breaker combination and harder coolant calibration. Daily play uses a fresh profile. **Overtime** carries the clock across backups. Every successful delivery buys a little less time and the pumps get faster.
+**Daily run** gives everyone the same UTC date seed, route order, cable pattern, breaker combination, server requirements and harder coolant calibration. Daily play uses a fresh profile. **Overtime** carries the clock across backups. Every successful delivery buys a little less time and the pumps get faster.
 
 ## The AI in the room
 
-1. **The phone competes for attention.** A contextual upper-confidence-bound bandit chooses between group chat, clips and an arcade challenge. It keeps separate counts while walking, repairing and returning to Uplink. Each estimate begins at (opens + 1) / (resolved alerts + 2). An exploration bonus gives less familiar distractions a turn. In the radio, “What distracts me?” explains the most recent choice.
+1. **The phone competes for attention.** A contextual upper-confidence-bound bandit chooses between group chat, clips and an arcade challenge. It keeps separate counts while walking, repairing and returning to Uplink. Each estimate begins at (opens + 1) / (resolved alerts + 2). An exploration bonus gives less familiar distractions a turn. In the radio, “What distracts me?” explains the most recent choice. Inside [Loops](docs/shift/loops.js), a separate per-run policy favors liked topics, explores less familiar ones and avoids the last ten clips when choosing the next one. Its 24 original short posts are animated with SVG and CSS.
 2. **Bit learns to split the workload.** The [planner](docs/shift/dispatch.js) estimates your hands-on time at each station using recency-weighted observations. It excludes time on the phone, in chat and on jobs done by Bit. A [visibility graph](docs/shift/floor.js) routes around the actual cabinets. The planner tests every remaining assignment and repair order, including keeping the battery charge, and penalizes routes that risk overheating or losing power. Bit gets one repair per shift.
 3. **Two ways to talk.** [Shift radio](docs/shift/radio.js) matches game commands and reports live state. It runs the shift clock at 17% speed for typing. Try “Show cooling”, “Fix network”, “Status” or “Work only”. **Free chat** pauses the shift and offers an optional download of about 160 MB. [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) runs locally via [Transformers.js](https://github.com/huggingface/transformers.js) in a [Web Worker](docs/shift/language.js). It can give inaccurate replies and has no access to the game controls.
 
@@ -56,7 +61,7 @@ npx playwright install webkit
 ENGINE=webkit npm run test:browser
 ```
 
-The [simulation suite](tests/shift.test.js) covers 366 daily runs, routing, deadline failures, feedback, phone time, cooling and Overtime. [Playwright](tests/browser.js) drives the public controls without injecting game state. Chrome needs an installed Google Chrome browser. Set `GAME_URL` to test another deployment and `SHOTS` to save captures. The main browser tests open the free chat tab without downloading its model. `npm test` also runs tests of the previous prototype.
+The [simulation suite](tests/shift.test.js) covers 366 daily runs, routing, deadline failures, phone costs, both chase outcomes, server installation, cooling and Overtime. Set `RECOVERY=1` for the browser test to let the raccoon escape during a scroll, track it down and verify the rack in two additional viewport sizes. [Playwright](tests/browser.js) drives the public controls without injecting game state. Chrome needs an installed Google Chrome browser. Set `GAME_URL` to test another deployment and `SHOTS` to save captures. The main browser tests open the free chat tab without downloading its model. `npm test` also runs tests of the previous prototype.
 
 ## Making the game
 

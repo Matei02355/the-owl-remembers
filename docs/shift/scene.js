@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.js'
+import { makeBandit } from './bandit.js'
 import { plant, reflectiveFloor } from './plant.js'
 import { bitDrone, scanner } from './bit.js'
 import { group, attach, box, glow, shade, bake } from './parts.js'
@@ -20,6 +21,7 @@ export function createScene(canvas) {
   const rim = attach(scene, new T.PointLight('#9ef9ff', 22, 8, 1.72), -3, 3, 1)
   const head = attach(scene, new T.PointLight('#ffefd4', 13, 10, 1.66))
   const hall = plant(scene)
+  const thief = makeBandit(scene)
   const drawFloor = reflectiveFloor(scene, camera, renderer)
   const hero = bitDrone(scene),
     shadow = shade(scene, 0, 0.034, 0, 2.4, 1.85, 0.94)
@@ -28,11 +30,15 @@ export function createScene(canvas) {
   hand.add(new T.HemisphereLight('#fffbe8', '#899393', 1.36))
   attach(hand, new T.DirectionalLight('#ffe3b2', 1.8), -1, 2, 2)
   const tool = scanner(hand)
-  const path = []
+  const path = [],
+    alertPath = []
   for (let i = 0; i < 32; i++) {
     const g = group(scene)
     for (const d of [1, -1]) box(g, '!#fbc766', 0.076 * d, 0, 0, 0.197, 0.007, 0.045).rotation.y = d * 0.621
     path.push(bake(g))
+    const red = group(scene)
+    for (const d of [1, -1]) box(red, '!#ff4655', 0.093 * d, 0, 0, 0.25, 0.012, 0.082).rotation.y = d * 0.621
+    alertPath.push(bake(red))
   }
   const toScreen = new T.Vector3()
   const target = new T.Vector3()
@@ -54,13 +60,22 @@ export function createScene(canvas) {
     handCam.aspect = aspect
     handCam.updateProjectionMatrix()
     renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, 1.6, Math.sqrt((low ? 880000 : 1880000) / (W * H)))
+      Math.min(window.devicePixelRatio, 1.6, Math.sqrt((low ? 880000 : 1880000) / (W * H))),
     )
     renderer.setSize(W, H, false)
   }
   resize()
   function render(s, t) {
     if (W !== canvas.clientWidth || H !== canvas.clientHeight) resize()
+    thief(s)
+    const closeUp = s?.panel === 3
+    const fov = closeUp ? (small ? 66 : 48) : small ? 82 : 67
+    if (camera.fov !== fov) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
+    const pathNow = s?.hunting ? alertPath : path
+    for (const obj of s?.hunting ? path : alertPath) obj.visible = false
     const origin = hero.center
     const title = !s
     const change = !!s !== prev
@@ -72,7 +87,7 @@ export function createScene(canvas) {
       camera.position.set(
         small ? -0.16 + Math.sin(phi) * 0.08 : -1.37 + Math.sin(phi) * 0.33,
         1.47 + Math.sin(t * 0.27) * 0.057,
-        6.45 + 0.32 * Math.sin(phi)
+        6.45 + 0.32 * Math.sin(phi),
       )
       camera.lookAt(small ? 0.04 : 0.03, small ? 1.26 : 1.55, -4.7)
       origin.position.set(small ? -0.078 : 1.136, small ? 2.54 : 1.66, small ? 3.11 : 2.963)
@@ -89,6 +104,15 @@ export function createScene(canvas) {
       const pitch = p.pitch
       camera.position.set(p.x, 1.647 + Math.abs(step) * 0.04 + Math.sin(t * 2.06) * 0.006, p.z)
       camera.rotation.set(pitch, -p.yaw, step * 0.008, 'YXZ')
+      if (closeUp) {
+        const rackX = small ? 0 : -Math.min(1.48, (1.26 * camera.aspect) / 1.778)
+        camera.position.set(
+          rackX,
+          small ? 2.45 : 3.26,
+          small ? Math.min(6.6, 10.03 - 2.27 / camera.aspect) : 6.25,
+        )
+        camera.lookAt(rackX, small ? 2.45 - (11.02 - camera.position.z) * 0.418 : 1.64, 11.02)
+      }
       if (s.bot) {
         const b = s.bot
         origin.position.set(b.x, 1.64, b.z)
@@ -108,10 +132,15 @@ export function createScene(canvas) {
       spot.position.set(s.target.x * 0.7, 2.3, s.target.z * 0.73)
       spot.color.set(s.target.color)
       spot.intensity = 18
-      hall(t, s.status)
-      if (!cached || cached.id !== s.target.id || Math.hypot(p.x - cached.x, p.z - cached.z) > 0.22) {
+      hall(t, s.status, s)
+      if (
+        !cached ||
+        cached.id !== s.target.id ||
+        (s.hunting && Math.hypot(s.target.x - cached.tx, s.target.z - cached.tz) > 0.18) ||
+        Math.hypot(p.x - cached.x, p.z - cached.z) > 0.22
+      ) {
         const r = route(p, waypoint(s.target))
-        cached = { x: p.x, z: p.z, r, id: s.target.id }
+        cached = { x: p.x, z: p.z, tx: s.target.x, tz: s.target.z, r, id: s.target.id }
       }
       let from = cached,
         idx = 0
@@ -120,7 +149,7 @@ export function createScene(canvas) {
           dz = to.z - from.z,
           n = Math.hypot(dx, dz)
         for (let j = 0.48; j < n && idx < path.length; j += 0.855) {
-          const q = path[idx++]
+          const q = pathNow[idx++]
           q.visible = true
           q.position.set(from.x + (dx * j) / n, 0.049, from.z + (dz * j) / n)
           q.rotation.y = Math.atan2(dx, dz) + Math.PI
@@ -128,14 +157,16 @@ export function createScene(canvas) {
         }
         from = to
       }
-      for (; idx < path.length; idx++) path[idx].visible = false
+      for (; idx < path.length; idx++) pathNow[idx].visible = false
       tool(t, s, step)
     }
+    origin.visible = !closeUp && !s?.hunting
+    shadow.visible = origin.visible
     hero.update(t, s?.speaking, s?.heat > 85)
     shadow.position.set(origin.position.x, 0.035, origin.position.z)
     drawFloor(!low)
     renderer.render(scene, camera)
-    if (s && !small) {
+    if (s && !small && !closeUp) {
       hand.position.x = 0.28 * (W / H - 1.778)
       renderer.autoClear = false
       renderer.clearDepth()
@@ -143,7 +174,7 @@ export function createScene(canvas) {
       renderer.autoClear = true
     }
     if (!s) return null
-    target.set(s.target.x, 2.43, s.target.z)
+    target.set(s.target.x, s.hunting ? 2.08 : 2.43, s.target.z)
     toScreen.copy(target).project(camera)
     return { x: (toScreen.x * 0.5 + 0.5) * W, y: (0.5 - toScreen.y * 0.5) * H, behind: toScreen.z > 1 }
   }

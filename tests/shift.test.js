@@ -15,7 +15,42 @@ function moveTo(g, i) {
   }
   assert.equal(g.nearby, i)
 }
+function chase(g) {
+  for (let k = 0; k < 450 && !g.canCatch && !g.done; k++) {
+    const p = g.player,
+      q = route(p, waypoint(g.target))[0]
+    p.yaw = Math.atan2(q.x - p.x, p.z - q.z)
+    g.advance(0.045, { z: 1 })
+  }
+  assert.ok(g.canCatch)
+  assert.ok(g.interact())
+  assert.equal(g.thief, null)
+  assert.ok(g.secured)
+}
+function install(g) {
+  const r = g.rack
+  assert.equal(g.upload(), false)
+  for (let s = 0; s < 2; s++) {
+    assert.equal(g.panel, 3)
+    const pair = r.sticks
+      .map((gb, i) => [gb, i])
+      .filter(([gb, i]) => !r.used.includes(i) && gb & r.target)
+      .filter(([gb], i, all) => all.findIndex(([size]) => size === gb) === i)
+    assert.equal(pair.length, 2)
+    for (const [, idx] of pair) {
+      g.advance(0.58)
+      g.solve(idx)
+    }
+    assert.equal(r.ready, true)
+    assert.equal(g.mount(), true)
+    g.advance(0.9)
+    assert.equal(r.mounted, s + 1)
+  }
+  assert.equal(g.panel, -1)
+  assert.equal(g.interact(), true)
+}
 function solve(g, i) {
+  if (i === 3) chase(g)
   moveTo(g, i)
   g.interact()
   const b = g.board
@@ -38,6 +73,7 @@ function solve(g, i) {
       if (Math.abs(b.gauge - g.window) < b.span * 0.7) g.solve(0)
     }
   }
+  if (i === 3) install(g)
   if (i !== 3) assert.equal(g.status[i], 2)
 }
 test('all storage aisles are walkable. The graph routes around the solid server banks', () => {
@@ -77,13 +113,15 @@ test('daily loadout and feedback are isolated from the local profile', () => {
   assert.deepEqual(a.planner.seconds, b.planner.seconds)
   assert.deepEqual(a.feed.rows, b.feed.rows)
 })
-test('a personal ping can lead from one reply into a real stack game. Lost time is elapsed time', () => {
+test('a personal ping can lead from one reply into Loops and a real stack game. Lost time is elapsed time', () => {
   const g = new Shift()
   g.advance(2.3, { z: 1 })
   const pos = { ...g.player }
   g.check()
   g.more()
   g.more()
+  assert.equal(g.phone.screen, 'clip')
+  g.openApp('game')
   assert.equal(g.phone.screen, 'game')
   const left = g.left
   g.advance(0.68, { x: 1 })
@@ -227,4 +265,110 @@ test('free chat suspends the shift. Radio time slows for typing', () => {
   g.free = false
   g.advance(3)
   assert.ok(Math.abs(g.t - t - 0.51) < 0.01)
+})
+test('the thief can be intercepted, and uploading requires both machines even after an interception', () => {
+  const g = new Shift({ seed: 71 })
+  solve(g, 0)
+  solve(g, 1)
+  assert.ok(g.thief)
+  chase(g)
+  assert.equal(g.saved, 1)
+  assert.equal(g.recovered, 0)
+  solve(g, 2)
+  moveTo(g, 3)
+  assert.equal(g.upload(), false)
+  g.interact()
+  assert.equal(g.panel, 3)
+  g.solve(0)
+  g.solve(0)
+  assert.deepEqual(g.rack.picks, [])
+  assert.equal(g.mount(), false)
+  assert.equal(g.dispatch(3), false)
+  assert.equal(g.done, null)
+  install(g)
+  assert.equal(g.servers, 2)
+  assert.equal(g.done, 'win')
+})
+test('scrolling through the theft costs real time, and the escaped thief is still reachable with the stolen DIMM', () => {
+  for (let i = 0; i < 36; i++) {
+    const g = new Shift({ seed: i })
+    solve(g, 0)
+    solve(g, i % 2 ? 1 : 2)
+    const gb = g.thief.gb
+    assert.ok(g.rack.sticks.includes(gb))
+    assert.ok(g.rack.target & gb)
+    g.openPhone(1, true)
+    const before = g.left
+    g.advance(21)
+    assert.ok(g.thief.stolen && g.thief.hidden)
+    assert.ok(Math.abs(g.loops.total - 21) < 0.001 && Math.abs(before - g.left - 21) < 0.001)
+    assert.equal(g.upload(), false)
+    g.quiet()
+    assert.equal(g.phone, null)
+    solve(g, i % 2 ? 2 : 1)
+    moveTo(g, 3)
+    assert.equal(g.interact(), false)
+    assert.equal(g.panel, -1)
+    chase(g)
+    assert.equal(g.recovered, 1)
+    assert.equal(g.saved, 0)
+    moveTo(g, 3)
+    g.interact()
+    install(g)
+    assert.equal(g.done, 'win')
+  }
+})
+test('Loops supports returning, likes, sustained scrolling and putting the phone away during a repair', () => {
+  const g = new Shift()
+  moveTo(g, 0)
+  g.interact()
+  g.solve(1)
+  g.openPhone(1, true)
+  g.loops.like()
+  assert.ok(g.loops.liked)
+  g.swipe(1)
+  g.swipe(-1)
+  assert.equal(g.loops.current, 0)
+  assert.ok(g.loops.liked)
+  g.swipe(1)
+  assert.equal(g.loops.history.length, 2)
+  for (let i = 1; i < 150; i++) {
+    const recent = g.loops.history.slice(-10)
+    g.swipe(1)
+    assert.ok(g.loops.current >= 0 && !recent.includes(g.loops.current))
+  }
+  g.advance(4)
+  assert.equal(g.planner.elapsed[0], 0)
+  g.closePhone()
+  assert.equal(g.board.wire, 1)
+  assert.equal(g.panel, 0)
+  assert.equal(g.loops.history.length, 151)
+})
+test('a pending or off-site upload cannot bypass the lab and Bit can explain the student puzzles', () => {
+  const g = new Shift()
+  assert.equal(g.upload(), false)
+  assert.match(answer('help with power', g), /kW|flying/)
+  const h = new Shift()
+  assert.match(answer('how do I fix power', h), /volts/)
+  solve(h, 0)
+  solve(h, 2)
+  assert.match(answer('thief', h), /catch/)
+  chase(h)
+  solve(h, 1)
+  assert.match(answer('install servers', h), new RegExp(h.rack.target + ' GB'))
+  moveTo(h, 3)
+  h.interact()
+  assert.equal(h.rack.mounted, 0)
+  const r = h.rack
+  let i = 0
+  while (r.sticks[0] + r.sticks[++i] === r.target) {}
+  h.solve(0)
+  h.solve(i)
+  assert.equal(h.mount(), false)
+  assert.equal(h.rack.mounted, 0)
+  h.solve(i)
+  h.solve(0)
+  install(h)
+  assert.equal(h.round, 1)
+  assert.equal(h.upload(), false)
 })

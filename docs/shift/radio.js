@@ -15,9 +15,9 @@ const nodes = [
 ]
 const hints = [
   'Match each left socket to the same letter on the right. You can also use 1–3, then 4–6.',
-  'Flip switches to reach the marked load. Overshoot and the breaker trips.',
+  'DC power in kW is volts times amps divided by 1,000. Tap Show kW if you want to check. Match the load with the switches.',
   'Wait for the needle to enter the green band. Tap Lock once for each pump.',
-  'Use the uplink to send this backup. Look for station 04.',
+  'At 04, fit two sticks per server and mount both servers before uploading.',
 ]
 export function reason(g, p) {
   const id = p.helper,
@@ -41,6 +41,46 @@ export function reason(g, p) {
 }
 export function answer(raw, g) {
   const s = nameOf(raw)
+  if (
+    matches(s, 'thief|theft|stolen|raccoon|chase|stealing|robber') ||
+    (g.thief && matches(s, 'help|what next|what now|ram|where next'))
+  ) {
+    if (g.secured) return 'RAM secured. You can install both servers at 04 after repairs.'
+    if (!g.thief) return 'Watch for a raccoon after the second repair. Stop him with E when you get close.'
+    return (
+      (g.thief.stolen
+        ? 'He took ' + g.thief.gb + ' GB of RAM. '
+        : 'You have ' + Math.ceil(g.thief.remaining) + ' seconds to stop the theft. ') +
+      'Follow the red arrows. R guides you while you walk forward. Use E up close to catch him.'
+    )
+  }
+  if (
+    matches(s, 'install|servers|server|ram|memory|rack 04|dimms') ||
+    (g.serial === 3 && matches(s, 'help|what next|what now|hint|next'))
+  ) {
+    if (g.thief) return 'Recover the RAM first. R tracks the thief as you walk. Press E to catch him.'
+    if (g.rack.mounted === 2) return 'Both servers are online. Use E at 04 to submit the lab backup.'
+    if (g.status[3] !== 1)
+      return 'Finish three repairs and stop the RAM thief. Then head to 04. Only you can rack the servers.'
+    const gb = g.rack.target
+    return (
+      'At 04 pick ' +
+      [8, 16, 32, 64].filter((n) => n & gb).join(' GB and ') +
+      ' GB to make ' +
+      gb +
+      ' GB. Use Space to mount the server. Finish both and press E to upload.'
+    )
+  }
+  if (matches(s, 'scroll|clips|doomscroll|loops|scrolling')) {
+    const f = g.loops
+    return (
+      'You spent ' +
+      f.total.toFixed(1) +
+      's in Loops across ' +
+      f.history.length +
+      ' posts. Likes nudge the next choices. P opens it, Esc puts it away and Q filters personal alerts.'
+    )
+  }
   if (matches(s, 'best plan|suggest|recommend|optimal|plan the shift|which job|which repair|plan')) {
     const p = g.planner.recommend(g)
     if (!p)
@@ -53,7 +93,7 @@ export function answer(raw, g) {
   if (
     matches(
       s,
-      'which notification|what distracts me|what do i open|what did i open|attention|habits|feed|how does the ai work|why that ping|bait|what did you learn'
+      'which notification|what distracts me|what do i open|what did i open|attention|habits|feed|how does the ai work|why that ping|bait|what did you learn',
     )
   ) {
     const a = g.lastBait
@@ -77,7 +117,7 @@ export function answer(raw, g) {
   if (
     matches(
       s,
-      'quiet|silence|dnd|quiet mode|work only|mute|block|do not disturb|no distractions|turn off notifications'
+      'quiet|silence|dnd|quiet mode|work only|mute|block|do not disturb|no distractions|turn off notifications',
     )
   ) {
     return g.quiet()
@@ -97,7 +137,7 @@ export function answer(raw, g) {
   const how = matches(s, 'how|where|what|directions|tip|explain|hint|myself|teach|find|show')
   const dispatch = matches(
     s,
-    'take|handle|fix|do|repair|dispatch|send|work on|restore|start|solve|go to|switch on|turn on|run|cover|help with|help me with|take care of|can you|cool it down|cool down|patch the cables|patch network|you get|you do|cool the core|use your charge'
+    'take|handle|fix|do|repair|dispatch|send|work on|restore|start|solve|go to|switch on|turn on|run|cover|help with|help me with|take care of|can you|cool it down|cool down|patch the cables|patch network|you get|you do|cool the core|use your charge',
   )
   if (dispatch && !how && !matches(s, 'don t|not|never|stop|dont|cancel')) {
     if (id < 0) {

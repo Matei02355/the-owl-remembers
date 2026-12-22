@@ -1,5 +1,7 @@
+import { Loops } from './loops.js'
+import { Rack, Thief } from './incident.js'
 import { Planner } from './dispatch.js'
-import { clamp, walk, rand, distance, stations, waypoint, route } from './floor.js'
+import { clamp, walk, rand, distance, stations, waypoint, route, lineClear } from './floor.js'
 export const modeNames = { shift: 'Night shift', daily: 'Daily run', endless: 'Overtime' }
 export const sources = ['Group chat', 'Clips', 'Arcade']
 export const datestr = () => new Date().toISOString().slice(0, 10)
@@ -22,7 +24,7 @@ export class Feed {
         return Number.isSafeInteger(hits) && Number.isSafeInteger(n) && n >= hits && hits >= 0 && n <= 100000
           ? [hits, n]
           : [0, 0]
-      })
+      }),
     )
   }
   odds(ctx) {
@@ -31,7 +33,7 @@ export class Feed {
   choose(ctx) {
     const sum = this.rows[ctx].reduce((n, b) => n + b[1], 0)
     const values = this.odds(ctx).map(
-      (p, i) => p + 0.26 * Math.sqrt(Math.log(2 + sum) / (1 + this.rows[ctx][i][1]))
+      (p, i) => p + 0.26 * Math.sqrt(Math.log(2 + sum) / (1 + this.rows[ctx][i][1])),
     )
     return values.indexOf(Math.max(...values))
   }
@@ -96,6 +98,9 @@ export class Shift {
     this.battery = 100
     this.left = this.daily ? 61 : 90
     this.opened = 0
+    this.voluntary = 0
+    this.messages = 0
+    this.loops = new Loops()
     this.lost = 0
     this.ignored = 0
     this.blocked = 0
@@ -114,6 +119,9 @@ export class Shift {
     this.combos = 0
     this.mistakes = 0
     this.bestCombo = 0
+    this.servers = 0
+    this.saved = 0
+    this.recovered = 0
     this.newBoard()
   }
   newBoard() {
@@ -124,8 +132,29 @@ export class Shift {
     this.order = this.daily || this.round > 0 ? shuffle([0, 1, 2], this.rng) : [0, 1, 2]
     this.board = makeBoard(this.rng, this.round, this.daily)
     this.serial = this.order[0]
+    this.rack = new Rack(this.rng)
+    this.thief = null
+    this.secured = false
+  }
+  get hunting() {
+    return this.thief && this.panel < 0
+  }
+  get canCatch() {
+    return !!this.thief && distance(this.player, this.thief) < 3.35 && lineClear(this.player, this.thief)
+  }
+  catchThief() {
+    if (!this.canCatch || this.phone || this.chat || this.done || this.panel >= 0) return false
+    const { stolen, gb } = this.thief
+    this.thief = null
+    this.secured = true
+    if (stolen) this.recovered++
+    else this.saved++
+    this.points += stolen ? 100 : 250
+    this.pulse('capture', stolen ? gb + ' GB recovered · +100' : 'RAM saved · +250')
+    return true
   }
   get target() {
+    if (this.hunting) return this.thief
     return stations[this.serial]
   }
   get dist() {
@@ -196,7 +225,7 @@ export class Shift {
   }
   check() {
     const a = this.alert
-    if (!a || this.done) return
+    if (!a || this.done || this.chat || this.phone || this.rack.slide) return
     this.alert = null
     if (a.work) {
       this.heat = Math.max(24, this.heat - 12)
@@ -204,24 +233,51 @@ export class Shift {
       return
     }
     this.feed.observe(a.ctx, a.index, true)
+    this.lastBait.open = true
+    this.openPhone(a.index)
+  }
+  openPhone(index = 1, manual = false) {
+    if (this.done || this.phone || this.chat || this.rack.slide) return false
+    this.started = true
+    if (manual) {
+      this.voluntary++
+      if (this.alert && !this.alert.work) this.dismiss()
+    }
     this.pulse('open')
     this.opened++
-    this.lastBait.open = true
     this.phone = {
-      index: a.index,
+      index,
+      thread: this.messages % 4,
       started: this.t,
-      screen: a.index === 2 ? 'game' : a.index === 1 ? 'clip' : 'chat',
+      screen: index === 2 ? 'game' : index === 1 ? 'clip' : 'chat',
       count: 0,
       blocks: [{ x: 32, w: 36 }],
       x: 0,
       dir: 1,
       over: false,
+      direction: 0,
     }
+    if (index === 1) this.loops.next()
+    return true
+  }
+  openApp(screen) {
+    if (!this.phone || this.phone.screen === screen || !['chat', 'game', 'clip'].includes(screen)) return
+    this.phone.screen = screen
+    if (screen === 'clip' && this.loops.cursor < 0) this.loops.next()
+    this.phone.direction = 0
+    this.pulse('click')
+  }
+  swipe(dir) {
+    if (this.phone?.screen !== 'clip' || !this.loops.next(dir)) return
+    this.phone.direction = dir
+    this.pulse('swipe')
   }
   closePhone() {
+    if (!this.phone) return
+    const elapsed = this.t - this.phone.started
     this.phone = null
     this.buzzAt = this.t + 5.4
-    this.pulse('close')
+    this.pulse('close', elapsed >= 2 ? 'Back to work · ' + elapsed.toFixed(1) + 's on phone' : '')
   }
   more() {
     const p = this.phone
@@ -249,9 +305,11 @@ export class Shift {
         this.points += 25
       }
       this.pulse('click')
-    } else {
+    } else if (p.screen === 'clip') this.swipe(1)
+    else {
       p.count++
-      if (p.screen === 'chat' && p.count >= 2) p.screen = 'game'
+      if (p.count === 1) this.messages++
+      if (p.count >= 2) this.openApp('clip')
       this.pulse('open')
     }
   }
@@ -262,6 +320,7 @@ export class Shift {
       this.pulse('close')
       return
     }
+    if (this.catchThief()) return true
     const id = this.nearby
     if (id < 0) {
       this.pulse('notice', 'Walk up to a numbered station')
@@ -274,18 +333,31 @@ export class Shift {
           ? 'System online'
           : this.status[id] === 3
             ? 'Bit is working here'
-            : 'Restore all three systems first'
+            : 'Restore all three systems first',
       )
       return false
     }
     if (id === 3) {
-      this.upload()
-      return true
+      if (!this.secured) {
+        this.pulse('notice', 'Catch the RAM thief first · R to track')
+        return false
+      }
+      if (this.rack.mounted === 2) return this.upload()
     }
     this.serial = id
     this.panel = id
     this.buzzAt = Math.min(this.buzzAt, this.t + 1.86)
     this.pulse('open')
+    return true
+  }
+  mount() {
+    if (this.done || this.panel !== 3 || this.phone || this.chat || !this.secured || this.rack.slide)
+      return false
+    if (!this.rack.insert()) {
+      this.pulse('notice', 'Fit two sticks totalling ' + this.rack.target + ' GB')
+      return false
+    }
+    this.pulse('rail')
     return true
   }
   error() {
@@ -298,6 +370,10 @@ export class Shift {
   solve(value) {
     if (this.panel < 0 || this.done || this.phone || this.chat) return false
     const b = this.board
+    if (this.panel === 3) {
+      if (this.rack.toggle(value)) this.pulse('click')
+      return
+    }
     if (this.panel === 0) {
       if (!Number.isInteger(value) || value < 0 || value > 5) return
       if (value < 3) {
@@ -356,8 +432,12 @@ export class Shift {
     if (this.serial === i || this.status.slice(0, 3).every((n) => n === 2)) this.selectNext()
     this.pulse(
       'win',
-      (remote ? 'Bit fixed ' : '') + jobs[i] + (remote ? '' : ' online') + (i === 2 ? ' · −24°C' : '')
+      (remote ? 'Bit fixed ' : '') + jobs[i] + (remote ? '' : ' online') + (i === 2 ? ' · −24°C' : ''),
     )
+    if (this.amount === 2 && !this.secured && !this.thief) {
+      this.thief = new Thief(this.player.x > 0 ? -1 : 1, this.rack)
+      this.pulse('siren', 'RAM thief! Follow the red arrows · E to catch')
+    }
   }
   dispatch(id) {
     if (this.task || this.spent || this.status[id] !== 1 || id === 3 || this.done) return false
@@ -395,18 +475,30 @@ export class Shift {
     if (job && d < 0.09) job.path.shift()
   }
   upload() {
+    if (
+      this.done ||
+      this.nearby !== 3 ||
+      this.status[3] !== 1 ||
+      !this.secured ||
+      this.rack.mounted !== 2 ||
+      this.phone ||
+      this.chat ||
+      this.panel >= 0
+    )
+      return false
     this.round++
     this.points += 400 + Math.ceil(this.left) * 5 + (this.opened === (this.openedAtRound || 0) ? 250 : 0)
     if (!this.endless) {
       this.finish('win')
-      return
+      return true
     }
     this.heat = Math.max(26, this.heat - 8)
-    this.left = Math.min(85, this.left + Math.max(17, 44 - this.round * 3))
+    this.left = Math.min(85, this.left + Math.max(26, 55 - this.round * 3))
     this.battery = 100
     this.openedAtRound = this.opened
     this.newBoard()
     this.pulse('win', 'Backup sent · Shift ' + (this.round + 1))
+    return true
   }
   finish(why) {
     if (this.done) return
@@ -437,7 +529,7 @@ export class Shift {
     this.heat = clamp(
       this.heat + dt * ((hot ? 0.77 : 0.088) + (volts && hot ? 0.28 : 0) + this.round * 0.068),
       22,
-      100
+      100,
     )
     this.battery = clamp(this.battery + dt * (volts ? 1 : -1.38), 0, 100)
     if (this.left <= 0 || this.heat >= 100 || !this.battery) {
@@ -459,7 +551,16 @@ export class Shift {
     p.step += dt * pace * 2.39 * p.speed
     this.updateBot(dt)
     const b = this.board
-    if (this.panel >= 0 && !this.phone && !this.chat) this.planner.elapsed[this.panel] += dt
+    if (this.thief?.advance(dt)) this.pulse('siren', this.thief.gb + ' GB stolen! Catch the thief')
+    if (this.rack.advance(dt)) {
+      this.servers++
+      this.points += 200
+      if (this.rack.mounted === 2) {
+        this.panel = -1
+        this.pulse('win', 'Both servers online · E to upload')
+      } else this.pulse('connect', 'First server online · +200')
+    }
+    if (this.panel >= 0 && this.panel < 3 && !this.phone && !this.chat) this.planner.elapsed[this.panel] += dt
     if (this.panel === 2 && !this.phone) {
       b.phase += dt * (2.08 + this.round * 0.19 + (this.daily ? 0.36 : 0))
       b.gauge = 0.5 - 0.5 * Math.cos(b.phase)
@@ -467,6 +568,9 @@ export class Shift {
     if (this.phone) {
       this.lost += dt
       const a = this.phone
+      if (a.screen === 'clip') {
+        this.loops.total += dt
+      }
       if (a.screen === 'game' && !a.over) {
         const max = 100 - a.blocks.at(-1).w
         a.x += a.dir * dt * (42 + 5 * a.blocks.length)

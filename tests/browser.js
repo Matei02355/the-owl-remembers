@@ -11,10 +11,13 @@ async function open(mobile) {
   const page = await browser.newPage(
     mobile
       ? { isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.75 }
-      : { viewport: { width: 1366, height: 768 } }
+      : { viewport: { width: 1366, height: 768 } },
   )
   page.setDefaultTimeout(15500)
-  page.on('pageerror', (e) => err.push(e.message))
+  page.on('pageerror', (e) => {
+    if (!err.length) console.error(e.stack)
+    err.push(e.message)
+  })
   page.on('response', (x) => {
     if (x.status() >= 400) err.push(x.url())
   })
@@ -51,9 +54,22 @@ try {
   await until('#pings', 'Night crew')
   await page.keyboard.up('w')
   await press('f')
-  await until('.bubble', 'video')
+  await until('.bubble', 'radians')
   await press('f')
   await press('f')
+  await until('.reel', 'smoke')
+  await page.waitForTimeout(330)
+  await shot('feed')
+  await $('.reel').hover()
+  await page.mouse.wheel(0, 200)
+  await until('.reel', '11:58')
+  await act('like')
+  await press('ArrowUp')
+  await until('.reel', 'smoke')
+  await press('ArrowDown')
+  await until('.reel', '11:58')
+  assert.equal(await $('[data-action="like"]').getAttribute('aria-pressed'), 'true')
+  await click('[data-app=game]')
   await until('.device', 'Drop block')
   await shot('phone')
   await press('Escape')
@@ -106,12 +122,59 @@ try {
     await page.waitForTimeout(140)
   }
   await $('#tablet').waitFor({ state: 'hidden' })
-  await go('backup')
+  await until('#goal', 'thief')
+  await shot('hunt')
+  if (process.env.RECOVERY) {
+    await press('p')
+    await until('.phoneTime', 'RAM stolen')
+    await shot('stolen')
+    await press('Escape')
+    await until('#goal', 'Recover')
+    await page.waitForTimeout(8800)
+    await shot('escaped')
+  }
+  await page.keyboard.down('w')
+  await $('.catch').waitFor()
+  await page.keyboard.up('w')
+  await shot('catch')
+  if (process.env.RECOVERY) await until('.catch', 'Recover')
+  await press('e')
+  await until('#goal', 'Install servers')
+  await go('Install')
+  await press('e')
+  await $('.dimms').waitFor()
+  for (let i = 0; i < 2; i++) {
+    const target = Number(await $('.capacity').getAttribute('data-target'))
+    for (const gb of [8, 16, 32, 64]) {
+      if (gb & target)
+        await $('.dimms [data-gb="' + gb + '"]:enabled')
+          .first()
+          .click()
+    }
+    await shot('mount' + i)
+    if (process.env.RECOVERY) {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.waitForTimeout(300)
+      await shot('portrait' + i)
+      await page.setViewportSize({ width: 844, height: 390 })
+      await page.waitForTimeout(300)
+      await shot('landscape' + i)
+      await page.setViewportSize({ width: 1366, height: 768 })
+    }
+    await act('mount')
+    if (!i) await until('.plate', '02 of 02')
+  }
+  await until('.use', 'Send backup')
+  await shot('installed')
   await press('e')
   await until('.sheet', 'Backup sent')
   await shot('report')
+  if (process.env.RECOVERY) {
+    await until('.receipt', 'RAM recovered')
+    console.log('Theft while scrolling, recovery after escape, mobile rack layouts passed')
+  }
   console.log(
-    'Radio explained the feed estimate, Bit fixed Power, operator reconnected Network, timed Cooling and uploaded the backup'
+    'Loops scroll, like and back, Bit, three systems, RAM interception, both installations and upload passed',
   )
   await act('retry')
   await until('#goal', 'Patch')
@@ -142,7 +205,11 @@ try {
   await press('e')
   await until('.bench', 'Restore power')
   await shot('power')
+  const amps = Number((await $('.machine p').textContent()).match(/× (\d+) A/)[1])
+  await act('calculate')
+  await $('.watt strong').nth(1).waitFor()
   const kw = Number(await $('.watt strong').last().textContent())
+  assert.equal(kw, (400 * amps) / 1000)
   for (const sw of await $('.fuses button').all()) {
     if (!(await $('.fuses').count())) break
     const w = parseInt(await sw.locator('span').textContent())
@@ -156,6 +223,28 @@ try {
   await shot('touch-menu')
   await $('#play').tap()
   await shot('touch-hall')
+  await $('#pocket').tap()
+  await until('.reel', 'smoke')
+  await page.waitForTimeout(330)
+  await shot('touch-loop')
+  if (!safari) {
+    const cdp = await page.context().newCDPSession(page)
+    const b = await $('.reelWell').boundingBox()
+    for (const [type, y] of [
+      ['touchStart', 0.82],
+      ['touchMove', 0.59],
+      ['touchMove', 0.23],
+      ['touchEnd', 0],
+    ]) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: y ? [{ id: 1, x: b.x + b.width * 0.5, y: b.y + b.height * y }] : [],
+      })
+    }
+    await cdp.detach()
+  } else await $('.reel [data-action=more]').tap()
+  await until('.reel', '11:58')
+  await $('.device .leave').first().tap()
   await $('#talk').tap()
   await until('#thread', 'charge')
   await $('#radio .x').tap()
@@ -175,7 +264,7 @@ try {
     await $('.port').first().tap()
     await $('.board>div:nth-child(2) .port').filter({ hasText: 'A' }).tap()
     await until('.machineFoot', '1/3 connected')
-    console.log('Emulated joystick travel and touch patching passed')
+    console.log('Emulated phone swipe, joystick travel and touch patching passed')
   } else {
     await $('#stick').tap({ position: { x: pad.width * 0.5, y: pad.height * 0.16 } })
     console.log('Touch radio, Quiet and joystick tap passed')

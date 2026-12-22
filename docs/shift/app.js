@@ -130,7 +130,7 @@ function start(mode) {
   lookAt = null
   lastFoot = 0
   lastAlarm = 0
-  el.eyebrow.textContent = modeNames[mode] + '   /   ' + (game.daily ? game.day : 'HALL 07')
+  el.eyebrow.textContent = modeNames[mode] + '   /   ' + (game.daily ? game.day : 'FINALS WEEK')
   steering = false
   steered = -1
   text(el.walk, touch() ? 'Swipe to look' : 'WASD move  ·  Drag to look  ·  Shift run')
@@ -168,7 +168,7 @@ function drawRadio() {
   $('#radio form button').disabled = locked
   text(
     $('#pace'),
-    free ? 'Local model · Can make mistakes · Shift paused' : 'Game commands · 0.17× clock · Esc to leave'
+    free ? 'Local model · Can make mistakes · Shift paused' : 'Game commands · 0.17× clock · Esc to leave',
   )
 }
 function radio(open, tab = false) {
@@ -208,7 +208,7 @@ function face() {
   steered = game.serial
   const p = game.player,
     a = route(p, waypoint(game.target))[0]
-  const dest = game.dist < 2.8 ? game.target : a
+  const dest = game.dist < 2.8 || game.canCatch ? game.target : a
   lookAt = Math.atan2(dest.x - p.x, p.z - dest.z)
 }
 function act(name, button) {
@@ -270,6 +270,31 @@ function act(name, button) {
       game.check()
       if (game.phone) clearInput()
       break
+    case 'pocket':
+      if (game.openPhone(1, true)) clearInput()
+      break
+    case 'app':
+      game.openApp(button.dataset.app)
+      break
+    case 'prevClip':
+      game.swipe(-1)
+      break
+    case 'like':
+      if (game.phone?.screen === 'clip') {
+        game.loops.like()
+        button.setAttribute('aria-pressed', String(game.loops.liked))
+        play('heart')
+      }
+      break
+    case 'calculate':
+      if (game.panel === 1 && !game.phone) {
+        game.board.revealed = true
+        play('click')
+      }
+      break
+    case 'mount':
+      game.mount()
+      break
     case 'putAway':
       game.closePhone()
       break
@@ -324,6 +349,33 @@ el.radio.addEventListener('submit', (e) => {
   input.value = ''
   ask(raw)
 })
+// A single wheel gesture changes just one post, even on a momentum trackpad.
+let wheelAt = -Infinity,
+  swipe = null
+el.phone.addEventListener(
+  'wheel',
+  (e) => {
+    if (game?.phone?.screen !== 'clip' || paused) return
+    e.preventDefault()
+    const t = performance.now()
+    if (Math.abs(e.deltaY) > 2 && t - wheelAt > 320) game.swipe(Math.sign(e.deltaY))
+    if (Math.abs(e.deltaY) > 2) wheelAt = t
+  },
+  { passive: false },
+)
+el.phone.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('.reelWell') || e.target.closest('button')) return
+  swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }
+  el.phone.setPointerCapture(e.pointerId)
+})
+el.phone.addEventListener('pointerup', (e) => {
+  if (!swipe || swipe.id !== e.pointerId) return
+  const dy = swipe.y - e.clientY
+  if (!paused && game?.phone && Math.abs(dy) > 36 && Math.abs(dy) > Math.abs(e.clientX - swipe.x))
+    game.swipe(Math.sign(dy))
+  swipe = null
+})
+el.phone.addEventListener('lostpointercapture', () => (swipe = null))
 function escapeKey() {
   if (paused === 'report') return menu()
   if (paused === 'guide') return act('back')
@@ -355,11 +407,19 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (game.chat) return
+  if (k === 'KeyP') {
+    act(game.phone ? 'putAway' : 'pocket')
+    return
+  }
   if (k === 'KeyQ') {
     act('quiet')
     return
   }
   if (game.phone) {
+    if (game.phone.screen === 'clip' && ['ArrowDown', 'ArrowUp'].includes(k)) {
+      e.preventDefault()
+      game.swipe(k === 'ArrowDown' ? 1 : -1)
+    }
     if (['KeyF', 'Space', 'Enter'].includes(k)) {
       e.preventDefault()
       act('more')
@@ -375,6 +435,10 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (game.panel !== -1) {
+    if (k === 'Space' && game.panel === 3) {
+      e.preventDefault()
+      game.mount()
+    }
     if (k === 'Space' && game.panel === 2) {
       e.preventDefault()
       game.solve(0)
@@ -440,7 +504,18 @@ function draw(g, mark) {
   hud.classList.toggle('busy', !!active)
   hud.classList.toggle('talking', g.chat)
   hud.classList.toggle('workbench', locked)
-  text(el.goal, g.task && g.serial === 3 ? 'Meet Bit at uplink' : g.target.label)
+  hud.classList.toggle('pursuit', !!g.hunting)
+  hud.classList.toggle('racking', g.panel === 3)
+  text(
+    el.goal,
+    g.hunting
+      ? g.target.label
+      : g.task && g.serial === 3
+        ? 'Meet Bit at uplink'
+        : g.serial === 3 && g.rack.mounted < 2
+          ? 'Install servers · ' + g.rack.mounted + '/2'
+          : g.target.label,
+  )
   text(el.time, ui.clock(g.left))
   text(el.degrees, Math.ceil(g.heat) + '°C')
   text(el.cell, Math.ceil(g.battery) + '%')
@@ -493,27 +568,42 @@ function draw(g, mark) {
     'm' +
     (side && dir > 0 ? ' ▶' : '')
   text(el.target, title)
-  el.target.hidden = !!active || near
-  let prompt = near
-    ? ui.btn('use', '<kbd>E</kbd> ' + (nearby === 3 ? 'Send backup' : 'Open ' + jobs[nearby]), 'class="use"')
-    : !g.started
-      ? touch()
-        ? 'Stick to move · Guide to steer'
-        : 'Follow the arrows · T to chat with Bit'
-      : g.task
-        ? 'Bit → ' +
-          jobs[g.task.id] +
-          ' / ' +
-          (g.task.path.length ? 'En route' : Math.ceil(g.task.time) + 's')
-        : g.dist > 3 && side
-          ? 'Turn to ' + jobs[id] + ' · ' + ui.btn('face', 'Face target <kbd>R</kbd>')
-          : ''
+  el.target.hidden = !!active || (g.hunting ? g.canCatch : near)
+  let prompt = g.canCatch
+    ? ui.btn('use', '<kbd>E</kbd> ' + (g.thief.stolen ? 'Recover RAM' : 'Catch thief'), 'class="use catch"')
+    : near && (nearby !== 3 || g.secured)
+      ? ui.btn(
+          'use',
+          '<kbd>E</kbd> ' +
+            (nearby === 3
+              ? g.rack.mounted === 2
+                ? 'Send backup'
+                : 'Install servers'
+              : 'Open ' + jobs[nearby]),
+          'class="use"',
+        )
+      : g.hunting
+        ? ui.btn('face', steering ? 'Follow red arrows · Move forward' : 'Track thief <kbd>R</kbd>') +
+          ' · ' +
+          (g.thief.stolen ? 'RAM stolen' : Math.ceil(g.thief.remaining) + 's until theft')
+        : !g.started
+          ? touch()
+            ? 'Stick to move · Guide to steer'
+            : 'Follow the arrows · T to chat with Bit'
+          : g.task
+            ? 'Bit → ' +
+              jobs[g.task.id] +
+              ' / ' +
+              (g.task.path.length ? 'En route' : Math.ceil(g.task.time) + 's')
+            : g.dist > 3 && side
+              ? 'Turn to ' + jobs[id] + ' · ' + ui.btn('face', 'Face target <kbd>R</kbd>')
+              : ''
   if (prompt !== lastPrompt) {
     renderTo(el.callout, prompt)
     lastPrompt = prompt
   }
   const ph = g.phone
-    ? g.phone.screen + '-' + g.phone.blocks.length + '-' + g.phone.over + '-' + g.phone.count
+    ? [g.phone.screen, g.phone.blocks.length, g.phone.over, g.phone.count, g.loops.cursor].join('-')
     : ''
   if (ph !== phoneHash) {
     renderTo(el.phone, ph ? ui.phone(g) : '')
@@ -522,8 +612,29 @@ function draw(g, mark) {
   if (ph) {
     text(
       el.phone.querySelector('.phoneTime'),
-      (g.t - g.phone.started).toFixed(1) + 's on phone · clock running'
+      g.thief
+        ? g.thief.stolen
+          ? 'RAM stolen! Put your phone away'
+          : 'RAM thief · ' + Math.ceil(g.thief.remaining) + 's left'
+        : (g.t - g.phone.started).toFixed(1) +
+            's on phone · ' +
+            (g.loops.history.length
+              ? g.loops.history.length + (g.loops.history.length === 1 ? ' clip' : ' clips')
+              : 'clock running'),
     )
+    text($('#phoneClock'), ui.clock(g.left) + ' left')
+    text(
+      $('.phoneExit span'),
+      g.thief
+        ? 'Go catch him'
+        : g.phone.screen === 'clip' && g.t - g.phone.started >= 6
+          ? 'Stop scrolling'
+          : 'Put away',
+    )
+    const focus = $('#phone .focus')
+    focus.disabled = !!g.cooldown
+    if (g.cooldown || !focus.querySelector('kbd'))
+      text(focus, g.silent ? 'Quiet on' : g.cooldown ? 'Wait ' + Math.ceil(g.cooldown) + 's' : 'Focus')
     if ($('#piece')) $('#piece').style.left = g.phone.x + '%'
   }
   if (g.alert !== currentPing) {
@@ -533,7 +644,19 @@ function draw(g, mark) {
   el.pings.hidden = !currentPing || g.chat
   if (g.alert) el.pings.style.setProperty('--life', 100 * clamp(1 - (g.t - g.alert.at) / 4.65, 0, 1) + '%')
   const b = g.board
-  const hash = locked ? [g.panel, b.wire, b.links.length, b.load, b.pumps].join('/') : ''
+  const hash = locked
+    ? [
+        g.panel,
+        b.wire,
+        b.links.length,
+        b.load,
+        b.revealed,
+        b.pumps,
+        g.rack.picks.join(','),
+        g.rack.mounted,
+        !!g.rack.slide,
+      ].join('/')
+    : ''
   if (hash !== tabletHash) {
     renderTo(el.tablet, hash ? ui.repair(g) : '')
     tabletHash = hash
@@ -577,7 +700,7 @@ function loop(now) {
   }
   g.advance(dt, {
     x: joy.x + down('KeyD') - down('KeyA'),
-    z: aligning ? 0 : joy.z + down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown'),
+    z: aligning || (steering && g.canCatch) ? 0 : joy.z + down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown'),
     spin,
     fast: down('ShiftLeft', 'ShiftRight'),
   })

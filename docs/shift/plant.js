@@ -1,3 +1,4 @@
+import { serverBay } from './rack.js'
 import * as T from '../vendor/three.js'
 import {
   group,
@@ -58,7 +59,7 @@ function floorMap() {
       }
     },
     1024,
-    1024
+    1024,
   )
 }
 // A blurred, rippled reflection uses a second camera under the steel floor.
@@ -139,7 +140,7 @@ function rackFace() {
           0.433,
           0.048,
           0.013,
-          0.008
+          0.008,
         )
     }
     for (const x of [-0.603, 0.6]) {
@@ -201,7 +202,7 @@ function serverBanks(scene, rig) {
           [b.x - 0.6, 4.8, b.z + i * 0.132],
           [b.x - 1.6, 5.52, b.z + i * 0.13],
         ],
-        0.046
+        0.046,
       )
   }
   return (t) =>
@@ -241,7 +242,7 @@ function industrialShell(scene, s) {
             [d * 3.06, 4.65 + i * 0.093, dz],
             [d * 5.71, 5.76, dz],
           ],
-          0.038
+          0.038,
         )
       }
     }
@@ -342,29 +343,33 @@ function servicePoint(scene, a) {
         [k * 1.06, 0.58, 0.47],
         [k * 1.22, 1.24, 0.28],
       ],
-      0.049
+      0.049,
     )
   }
-  round(frame, '#181e22', 0, 1.855, 0.247, 1.659, 1.271, 0.47, 0.09)
-  box(frame, steel, 0, 1.895, 0.476, 1.53, 1.03, 0.095)
-  box(frame, black, 0, 1.895, 0.525, 1.423, 0.949, 0.03)
-  box(frame, ink, 0, 1.208, 0.49, 1.71, 0.13, 0.756).rotation.x = 0.12
-  for (let i = 0; i < 7; i++)
-    box(frame, i === 6 ? orange : steel, -0.568 + i * 0.192, 1.288, 0.644, 0.122, 0.082, 0.14)
+  if (a.id !== 3) {
+    round(frame, '#181e22', 0, 1.855, 0.247, 1.659, 1.271, 0.47, 0.09)
+    box(frame, steel, 0, 1.895, 0.476, 1.53, 1.03, 0.095)
+    box(frame, black, 0, 1.895, 0.525, 1.423, 0.949, 0.03)
+    box(frame, ink, 0, 1.208, 0.49, 1.71, 0.13, 0.756).rotation.x = 0.12
+    for (let i = 0; i < 7; i++)
+      box(frame, i === 6 ? orange : steel, -0.568 + i * 0.192, 1.288, 0.644, 0.122, 0.082, 0.14)
+  }
   for (let i = 0; i < 13; i++)
     box(frame, c, (i - 6) * 0.257, 0.019, 1.33, 0.142, 0.019, 0.34).rotation.y = -0.428
   bake(frame)
   label(p, a.tag, '#171b1b', -1.341, 3.369, 0.265, 0.919, 0.89, c)
   label(p, a.name.toUpperCase(), '#e8eedf', 0.489, 3.367, 0.277, 2.477, 0.741)
+  const servers = a.id === 3 ? serverBay(p) : null
   const canvas = texture(() => {}, 512, 320)
-  sign(p, canvas, 0, 1.895, 0.553, 1.288, 0.804)
+  if (a.id !== 3) sign(p, canvas, 0, 1.895, 0.553, 1.288, 0.804)
   const lamp = glow(p, c, 0, 3.988, 0.36, 5, 0.57)
   shade(p, 0, 0.017, 0.842, 4.2, 2.81, 0.42, c, true)
   const led = box(p, '!' + c, 0, 1.518, 0.57, 1.29, 0.04, 0.03)
   let prev
-  return (t, status) => {
+  return (t, status, s) => {
+    if (servers) servers(t, s)
     lamp.material.opacity = status === 1 ? 0.79 + 0.21 * Math.sin(t * 6) : 0.23
-    led.visible = status === 1 && Math.sin(t * 6) > 0
+    led.visible = !servers && status === 1 && Math.sin(t * 6) > 0
     if (prev === status) return
     prev = status
     const ctx = canvas.image.getContext('2d')
@@ -386,8 +391,8 @@ export function plant(scene) {
   const blink = serverBanks(scene, s)
   bake(s)
   const points = stations.map((a) => servicePoint(scene, a))
-  return (t, status) => {
+  return (t, status, s) => {
     blink(t)
-    points.forEach((update, i) => update(t, status[i]))
+    points.forEach((update, i) => update(t, status[i], s))
   }
 }
