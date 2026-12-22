@@ -1,5 +1,6 @@
 import { reason } from './radio.js'
 import { jobs, sources, modeNames } from './shift.js'
+import { stations } from './floor.js'
 export const titleId = (id) => String(id + 1).padStart(2, '0')
 export const btn = (action, text, attr = '') =>
   '<button data-action="' + action + '" ' + attr + '>' + text + '</button>'
@@ -93,7 +94,7 @@ export function repair(g) {
     'Lock each pump when the needle is inside the green band.',
   ]
   return `<section class="bench"><div class="plate"><span> BIT-5T / ${titleId(id)} — ${jobs[id]}</span>${close('leave')}</div>
- <div class="machine"><h2>${g.target.label}</h2><p>${desc[id]}</p>${id === 0 ? cable(b) : id === 1 ? power(g) : cooling(g)}
+ <div class="machine"><h2>${stations[id].label}</h2><p>${desc[id]}</p>${id === 0 ? cable(b) : id === 1 ? power(g) : cooling(g)}
  <div class="machineFoot"><span><i></i>${id === 0 ? b.links.length + '/3 connected' : id === 1 ? 'AUTO TRIP' : b.pumps + '/' + b.need + ' pumps online'}</span><b class="bars"></b></div></div></section>`
 }
 const alerts = [
@@ -165,7 +166,8 @@ export function radioText(g, history, language, free) {
     lines += '<p>Free chat couldn’t start on this device. The shift radio still works.</p>'
   const prompts = g
     ? [
-        ...(plan ? ['Fix ' + jobs[plan.helper].toLowerCase(), 'Best plan?'] : []),
+        ...(plan && plan.helper >= 0 ? ['Fix ' + jobs[plan.helper].toLowerCase()] : []),
+        ...(plan ? ['Best plan?'] : []),
         'What next?',
         'What distracts me?',
         'Work only',

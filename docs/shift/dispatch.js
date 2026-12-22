@@ -42,7 +42,7 @@ export class Planner {
     const pending = [0, 1, 2].filter((i) => g.status[i] === 1)
     if (g.spent || !pending.length) return null
     let chosen = null,
-      alone = 0
+      alone = Infinity
     const from = sites.map((p) => length(g.player, p) / 4.12)
     for (const helper of [-1, ...pending]) {
       const remote = helper < 0 ? 0 : length(g.bot, sites[helper]) / 3.9 + 4.25
@@ -62,9 +62,8 @@ export class Planner {
         const batteryRisk = Math.max(0, ends[1] - g.battery / 1.38)
         const heatRisk = Math.max(0, ends[2] - (100 - g.heat) / 1.05)
         const cost = finish + 10 * (heatRisk + batteryRisk)
-        if (helper === -1) {
-          if (!alone || cost < alone) alone = cost
-        } else if (!chosen || cost < chosen.cost) chosen = { helper, order, finish, cost }
+        if (helper === -1) alone = Math.min(alone, cost)
+        if (!chosen || cost < chosen.cost) chosen = { helper, order, finish, cost }
       }
     }
     chosen.gain = Math.max(0, Math.round(alone - chosen.cost))

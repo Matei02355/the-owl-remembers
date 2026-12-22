@@ -117,6 +117,7 @@ export class Shift {
     this.newBoard()
   }
   newBoard() {
+    this.planner.elapsed.fill(0)
     this.status = [1, 1, 1, 0]
     this.panel = -1
     this.task = null
@@ -177,6 +178,7 @@ export class Shift {
       else this.ignored++
     }
     this.alert = null
+    if (!a.work) this.pulse('ignore')
   }
   ping(work = false) {
     if (this.alert || this.phone) return
@@ -363,6 +365,7 @@ export class Shift {
     if (this.task || this.spent || this.status[id] !== 1 || id === 3 || this.done) return false
     const idea = this.planner.recommend(this)
     if (idea?.helper === id) this.order = [...idea.order, id]
+    this.planner.elapsed[id] = 0
     this.spent = true
     this.task = { id, path: route(this.bot, waypoint(stations[id])), time: 4.25 }
     if (this.panel === id) this.panel = -1

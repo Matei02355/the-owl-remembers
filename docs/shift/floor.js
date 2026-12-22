@@ -40,6 +40,26 @@ export const stations = [
 export const racks = [-1, 1].flatMap((x) =>
   [-1, 1].map((z) => ({ x: x * 4.32, z: z * 5.86, w: 2.55, d: 6.42 }))
 )
+const bounds = { x: 9.22, z: 11.2 }
+// The walking collider and visibility graph share the same padded footprints.
+const obstacles = [
+  ...racks.map((r) => ({
+    minX: r.x - r.w / 2 - 0.38,
+    maxX: r.x + r.w / 2 + 0.38,
+    minZ: r.z - r.d / 2 - 0.38,
+    maxZ: r.z + r.d / 2 + 0.38,
+  })),
+  ...stations.map((s) => {
+    const x = Math.round(Math.sin(s.yaw)),
+      z = Math.round(Math.cos(s.yaw))
+    return {
+      minX: s.x + (x ? Math.min(x * 1.81, -x * 2) : -2.64),
+      maxX: s.x + (x ? Math.max(x * 1.81, -x * 2) : 2.64),
+      minZ: s.z + (z ? Math.min(z * 1.81, -z * 2) : -2.64),
+      maxZ: s.z + (z ? Math.max(z * 1.81, -z * 2) : 2.64),
+    }
+  }),
+]
 export const waypoint = (s) => ({ x: s.x + Math.sin(s.yaw) * 2.22, z: s.z + Math.cos(s.yaw) * 2.22 })
 export function walk(p, dx, dz) {
   for (const [key, d] of [
@@ -48,36 +68,44 @@ export function walk(p, dx, dz) {
   ]) {
     const from = p[key]
     p[key] += d
-    p.x = clamp(p.x, -9.22, 9.22)
-    p.z = clamp(p.z, -11.2, 11.2)
-    if (
-      racks.some((b) => Math.abs(p.x - b.x) < b.w / 2 + 0.38 && Math.abs(p.z - b.z) < b.d / 2 + 0.38) ||
-      stations.some(
-        (s) =>
-          Math.abs((p.x - s.x) * Math.cos(s.yaw) - (p.z - s.z) * Math.sin(s.yaw)) < 2.64 &&
-          (p.x - s.x) * Math.sin(s.yaw) + (p.z - s.z) * Math.cos(s.yaw) < 1.81
-      )
-    )
+    p.x = clamp(p.x, -bounds.x, bounds.x)
+    p.z = clamp(p.z, -bounds.z, bounds.z)
+    if (obstacles.some((r) => p.x > r.minX && p.x < r.maxX && p.z > r.minZ && p.z < r.maxZ))
       p[key] = from
   }
 }
-export function lineClear(a, b) {
-  const n = Math.ceil(distance(a, b) * 5)
-  for (let i = 0; i <= n; i++) {
-    const u = i / Math.max(1, n),
-      x = a.x + (b.x - a.x) * u,
-      z = a.z + (b.z - a.z) * u
-    if (racks.some((r) => Math.abs(x - r.x) < r.w / 2 + 0.355 && Math.abs(z - r.z) < r.d / 2 + 0.355))
-      return false
+// Clip the segment against the open interior of each rectangular obstacle.
+function crosses(a, b, r) {
+  let start = 0,
+    end = 1
+  for (const [axis, lo, hi] of [
+    ['x', r.minX, r.maxX],
+    ['z', r.minZ, r.maxZ],
+  ]) {
+    const d = b[axis] - a[axis]
+    if (d === 0) {
+      if (a[axis] <= lo || a[axis] >= hi) return false
+      continue
+    }
+    const t1 = (lo - a[axis]) / d,
+      t2 = (hi - a[axis]) / d
+    start = Math.max(start, Math.min(t1, t2))
+    end = Math.min(end, Math.max(t1, t2))
+    if (start >= end) return false
   }
   return true
 }
+export function lineClear(a, b) {
+  return !obstacles.some((r) => crosses(a, b, r))
+}
 // Visibility graph around the actual cabinets, shared by the floor arrows and Bit.
-const corners = racks.flatMap((r) =>
-  [-1, 1].flatMap((x) =>
-    [-1, 1].map((z) => ({ x: r.x + x * (r.w / 2 + 0.66), z: r.z + z * (r.d / 2 + 0.66) }))
+const corners = obstacles
+  .flatMap((r) =>
+    [r.minX - 0.28, r.maxX + 0.28].flatMap((x) =>
+      [r.minZ - 0.28, r.maxZ + 0.28].map((z) => ({ x, z }))
+    )
   )
-)
+  .filter((p) => Math.abs(p.x) <= bounds.x && Math.abs(p.z) <= bounds.z)
 const paths = corners.map((a) => corners.map((b) => (lineClear(a, b) ? distance(a, b) : Infinity)))
 export function route(a, b) {
   if (lineClear(a, b)) return [b]

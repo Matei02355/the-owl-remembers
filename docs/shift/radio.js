@@ -20,6 +20,8 @@ const hints = [
   'Use the uplink to send this backup. Look for station 04.',
 ]
 export function reason(g, p) {
+  if (p.helper === -1)
+    return 'Keep my repair charge for now. Go to ' + [...p.order, 3].map((i) => jobs[i]).join(' → ') + '.'
   const id = p.helper,
     learned = g.planner.count[id]
   return (
@@ -102,8 +104,11 @@ export function answer(raw, g) {
   if (dispatch && !how && !matches(s, 'don t|not|never|stop|dont|cancel')) {
     if (id < 0) {
       if (matches(s, 'this|current|it|this one|this station|this job|this task')) id = g.serial
-      else if (matches(s, 'best job|your pick|best one')) id = g.planner.recommend(g)?.helper ?? g.serial
-      else return 'Which system should I take? Try “fix power”, “repair cooling” or “handle network”.'
+      else if (matches(s, 'best job|your pick|best one')) {
+        const plan = g.planner.recommend(g)
+        if (plan?.helper === -1) return reason(g, plan)
+        id = plan?.helper ?? g.serial
+      } else return 'Which system should I take? Try “fix power”, “repair cooling” or “handle network”.'
     }
     if (id === 3) return 'I can repair a system, but the backup needs your hand on the uplink.'
     if (g.status[id] === 2) return jobs[id] + ' is already online. Try ' + jobs[g.serial] + '.'
@@ -120,6 +125,28 @@ export function answer(raw, g) {
           ? 'Wait for my signal near the uplink.'
           : 'You take ' + jobs[g.serial] + '. Follow the yellow arrows.')
       )
+  }
+  const directions = matches(
+    s,
+    'where|directions|tip|hint|teach|find|lead|route|locate|mark|target|guide|waypoint|fix|repair|restore|station|reduce|cool down'
+  )
+  if (
+    !directions &&
+    matches(s, 'power level|how much power|temperature|status|time|how long|report|battery|heat|how hot')
+  ) {
+    return (
+      Math.ceil(g.heat) +
+      '°C, battery ' +
+      Math.floor(g.battery) +
+      '%. ' +
+      Math.ceil(g.left) +
+      ' seconds left. ' +
+      (g.heat > 75
+        ? 'Prioritize cooling.'
+        : g.battery < 40
+          ? 'Head for the power station.'
+          : 'You have time for ' + jobs[g.serial] + '.')
+    )
   }
   if (
     id >= 0 &&
@@ -143,20 +170,6 @@ export function answer(raw, g) {
       (g.spent ? 'no charges left.' : 'one repair in it. Tell me which job to take, and I’ll fly there.')
     )
   if (matches(s, 'thanks|thank you|good bot|nice')) return 'Any time. See you in the aisle.'
-  if (matches(s, 'power level|temperature|status|time|how long|report|battery|heat|how hot'))
-    return (
-      Math.ceil(g.heat) +
-      '°C, battery ' +
-      Math.floor(g.battery) +
-      '%. ' +
-      Math.ceil(g.left) +
-      ' seconds left. ' +
-      (g.heat > 75
-        ? 'Prioritize cooling.'
-        : g.battery < 40
-          ? 'Head for the power station.'
-          : 'You have time for ' + jobs[g.serial] + '.')
-    )
   if (matches(s, 'phone|notification|notifications|scroll|pings|focus'))
     return 'Q filters personal pings for 18 seconds. Ops messages can cool the core. Opening your own phone leaves the clock running.'
   if (matches(s, 'joke|funny')) return 'I tried to quit this job. They put me on standby.'

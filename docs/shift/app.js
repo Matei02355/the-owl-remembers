@@ -87,7 +87,7 @@ function signal(key, message) {
   play(key)
   if (message) toast(message)
   if (
-    ['buzz', 'filtered', 'quiet', 'win', 'fail', 'success', 'open', 'close'].includes(key) &&
+    ['buzz', 'filtered', 'quiet', 'win', 'fail', 'success', 'open', 'close', 'ignore'].includes(key) &&
     game &&
     !game.daily
   ) {
@@ -440,7 +440,10 @@ function draw(g, mark) {
   hud.classList.toggle('busy', !!active)
   hud.classList.toggle('talking', g.chat)
   hud.classList.toggle('workbench', locked)
-  text(el.goal, g.task && g.serial === 3 ? 'Meet Bit at uplink' : g.target.label)
+  text(
+    el.goal,
+    locked ? stations[g.panel].label : g.task && g.serial === 3 ? 'Meet Bit at uplink' : g.target.label
+  )
   text(el.time, ui.clock(g.left))
   text(el.degrees, Math.ceil(g.heat) + '°C')
   text(el.cell, Math.ceil(g.battery) + '%')
