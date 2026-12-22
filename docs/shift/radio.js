@@ -1,4 +1,5 @@
 import { jobs, sources } from './shift.js'
+import { phases } from './focus.js'
 import { distance, stations } from './floor.js'
 const nameOf = (s) =>
   s
@@ -41,6 +42,15 @@ export function reason(g, p) {
 }
 export function answer(raw, g) {
   const s = nameOf(raw)
+  if (matches(s, 'auto quiet|autoquiet')) {
+    if (matches(s, 'cancel|off|disable|stop')) return g.autoQuiet(false)
+    const plan = g.focus.armed ?? g.focus.plan
+    if (g.focus.blocks || !plan) return g.autoQuiet(true)
+    const risk = 'I estimate ' + plan.cost.toFixed(1) + 's lost per ping ' + phases[plan.ctx] + '. '
+    if (matches(s, 'how|what|why')) return risk + 'Auto Quiet spends your 18s filter there once per shift.'
+    g.autoQuiet(true)
+    return risk + 'I’ll use Quiet on the next personal ping there when it’s ready. Ops still gets through.'
+  }
   if (
     matches(s, 'thief|theft|stolen|raccoon|chase|stealing|robber') ||
     (g.thief && matches(s, 'help|what next|what now|ram|where next'))
@@ -100,6 +110,22 @@ export function answer(raw, g) {
     if (!a)
       return 'Once a personal alert lands I can tell you why the feed picked it. The feed learns separately while you walk, repair, and head home.'
     const [hits, n] = g.feed.rows[a.ctx][a.index]
+    if (!n)
+      return (
+        'The feed is trying ' +
+        sources[a.index] +
+        ' ' +
+        phases[a.ctx] +
+        '. There’s no response history for this combination yet.'
+      )
+    const focus = g.focus
+    const followup = focus.blocks
+      ? ' Auto Quiet has filtered ' + focus.blocks + (focus.blocks === 1 ? ' ping.' : ' pings.')
+      : focus.armed
+        ? ' Auto Quiet is armed ' + phases[focus.armed.ctx] + '.'
+        : focus.plan
+          ? ' I’d use Auto Quiet ' + phases[focus.plan.ctx] + '.'
+          : ' It also tests less familiar distractions.'
     return (
       'During ' +
       ['a walk', 'repairs', 'the final dash'][a.ctx] +
@@ -111,7 +137,8 @@ export function answer(raw, g) {
       n +
       ' resolved alerts like that. Its new estimate is ' +
       Math.round(g.feed.odds(a.ctx)[a.index] * 100) +
-      '%. It also tests less familiar distractions.'
+      '%.' +
+      followup
     )
   }
   if (

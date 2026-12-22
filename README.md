@@ -1,10 +1,10 @@
 # Do Not Disturb • Finals Week
 
-**[Play Finals Week](https://ilovelarpathonsomuchandallitsstaff-pleaseselectustowinnnnn.dev/)** · [GitHub Pages backup](https://matei02355.github.io/the-owl-remembers/) · [Controls](#controls) · [How the AI works](#the-ai-in-the-room)
+**[Play Finals Week](https://www.ilovelarpathonsomuchandallitsstaff-pleaseselectustowinnnnn.dev/)** · [GitHub Pages backup](https://matei02355.github.io/the-owl-remembers/) · [Controls](#controls) · [How the AI works](#the-ai-in-the-room)
 
-I sit down to finish one task, the group chat lights up and a quick reply becomes a long scroll. It’s finals week in Lab 07. My capstone is due in 90 seconds, the CAD server is still in its box and a raccoon has figured out what RAM costs.
+When I need to focus, one reply to the group chat can turn into a long scroll. Finals Week turns that habit into a 90-second data center rescue where your AI teammate learns when notifications cost you the most time and can mute them while letting the cooling crew through.
 
-The [phone](docs/shift/shift.js) learns which distractions you open. Your repair drone, Bit, learns which jobs slow you down. Press **T** and ask **“Best plan?”** to see how Bit would split the work, or **B** to send it on its way.
+It's 2:17 am. Your capstone is due, the CAD server is still in its box and a raccoon has figured out what RAM costs. Press **T** and ask **“Best plan?”** to see how Bit would split the work, or **B** to send the drone on its way.
 
 ![The finals week title screen in a 3D server hall with Bit, a tiny repair drone](docs/shift/cover.jpg)
 
@@ -16,6 +16,8 @@ The [phone](docs/shift/shift.js) learns which distractions you open. Your repair
 4. Finish all three repairs and approach **04 Uplink**. Select two sticks that add up to the exact memory requirement and install the CAD server. Repeat for the build server. Each stick can be used once. Ask Bit **“Install servers”** for help. Send the lab backup at the same station.
 
 On your next attempt, try **Quiet**. Personal pings are filtered for 18 seconds and the cooling crew can still reach you. Accepting a coolant offer takes 12 °C off the core. An automatic interruption gives 2.3 seconds of warning. Dismiss the banner with × or close the phone within 3 seconds of it opening, before engaging. Avoid voluntary opens and resist every takeover for a 250-point bonus per completed backup. Your score also reflects speed and consecutive clean repairs.
+
+**Try Auto Quiet.** Let a ping pull you into Loops, watch for a few seconds, then put the phone away. Tap **Arm Auto Quiet** or press **G**. Bit names the part of the shift where interruptions have cost you the most per alert. The next personal ping there triggers your normal 18-second filter if it’s ready. You can also enable this on the results screen before a retry. The report splits actual phone time between Chat, Loops and Stack and counts blocked pings.
 
 A completed backup can earn three badges. **Focus** requires no voluntary phone opens or engaged takeovers. **Precision** rewards zero repair errors. **Security** means you stopped the thief before the theft. Badges and personal bests carry over on this browser.
 
@@ -35,6 +37,7 @@ A completed backup can earn three badges. **Focus** requires no voluntary phone 
 | Power switches | 1–4 or click | Tap to match the required kW |
 | Lock the pressure | Space or click | Tap while the needle is green |
 | Quiet / open alert / radio | Q / F / T | Quiet / alert / Bit chat |
+| Arm or cancel Auto Quiet | G | Tap the offer or use Shift radio |
 | Open the phone anytime | P | Phone icon |
 | Scroll in Loops | Wheel, ↑ or ↓, F for next | Swipe up or down, or tap arrows |
 | Pause or like a clip | Click once to pause, twice to like | Tap once to pause, twice to like |
@@ -53,6 +56,8 @@ Loops plays 24 vertical videos with original synth music. Tap the speaker for so
 ## The AI in the room
 
 In the [simulation tests](tests/shift.test.js), Bit starts by offering to fix Network. Give it a single 29-second Cooling repair to learn from and it switches to Cooling, sending you to Network. The room, battery and temperature stay the same. Only Bit’s estimate of your repair time changes.
+
+**[Auto Quiet](docs/shift/focus.js) learns when to intervene.** Bit estimates seconds lost per personal alert in the aisles, during repairs and at Uplink. A session triggered by one alert counts once even if you switch apps. Dismissals and quick resistance cost zero in this estimate. Manual phone visits count toward phone time only. Hidden pings never train the model. Each new observation multiplies the weight of older samples in that context by 0.85. A prior dismissal tempers the first estimate. If you opt in, Bit selects the highest estimated cost and can use one regular Quiet charge per shift. The 29-second cooldown still applies. Daily starts fresh.
 
 1. **The phone competes for attention.** A contextual upper-confidence-bound bandit chooses between group chat, clips and an arcade challenge. It keeps separate counts while walking, repairing and returning to Uplink. Each estimate begins at (engagements + 1) / (resolved alerts + 2). A deliberate open counts immediately. An automatic opening counts only if you interact or stay for three seconds. An exploration bonus gives less familiar distractions a turn. In the radio, “What distracts me?” explains the most recent choice. Inside [Loops](docs/shift/loops.js), a separate per-run policy favors liked topics, explores less familiar ones and avoids the last ten clips when choosing the next one. Clips play one at a time from the game’s own host.
 2. **Bit learns to split the workload.** The [planner](docs/shift/dispatch.js) estimates your hands-on time at each station using recency-weighted observations. It excludes time on the phone, in chat and on jobs done by Bit. A [visibility graph](docs/shift/floor.js) routes around the actual cabinets. The planner tests every remaining assignment and repair order, including keeping the battery charge, and penalizes routes that risk overheating or losing power. The radio compares projected travel and repair times for both routes. The chase and server installation are excluded from both estimates. Bit gets one repair per shift.
@@ -92,6 +97,6 @@ git archive --format=zip -o /tmp/dnd-finals-week.zip HEAD:docs index.html shift 
 
 ## Making the game
 
-Built during [Larpathon](https://larpathon1.devpost.com/) on December 22, 2026 with OpenAI Codex. The repository name comes from the earlier [rooftop prototype](https://matei02355.github.io/the-owl-remembers/owl.html). The same public link now opens the server hall. That earlier prototype used OpenAI image generation for its cover and skyline.
+Built during [Larpathon](https://larpathon1.devpost.com/) on December 22, 2026 with OpenAI Codex. GitHub recorded [repository creation](https://api.github.com/repos/Matei02355/the-owl-remembers) at 12:02 pm IST and the [first commit](https://github.com/Matei02355/the-owl-remembers/commit/5a2c6c7df6566786f89b901d58e30b730553482d) at 12:04 pm IST. The repository name comes from the [rooftop prototype](https://matei02355.github.io/the-owl-remembers/owl.html) built earlier in the same sprint. That prototype used OpenAI image generation for its cover and skyline.
 
-The short posts pair custom captions and music with edited [Pexels footage](VIDEO-CREDITS.md). The night shift uses original 3D geometry, procedural materials, reflections, canvas signage, SVG and Web Audio. [Three.js](docs/vendor/THREE-LICENSE.txt) is bundled locally with `npm run vendor`. [Anton](docs/type/Anton-OFL.txt) and [IBM Plex Mono](docs/type/Plex-OFL.txt) are self-hosted via Fontsource. The demo uses real Chrome gameplay with Playwright input, a custom synthesizer score and local Kokoro narration.
+The short posts pair custom captions and music with edited [Pexels footage](VIDEO-CREDITS.md). The night shift uses original 3D geometry, procedural materials, reflections, canvas signage, SVG and Web Audio. [Three.js](docs/vendor/THREE-LICENSE.txt) is bundled locally with `npm run vendor`. [Anton](docs/type/Anton-OFL.txt) and [IBM Plex Mono](docs/type/Plex-OFL.txt) are self-hosted via Fontsource.

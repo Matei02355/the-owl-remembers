@@ -1544,3 +1544,164 @@
 .sheet:has(.stats) .actions {
   margin-top: 1.15em;
 }
+.focusOffer,
+.again {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  padding: 0.78em 0.94em;
+  width: 100%;
+  background: #102122f5;
+  text-align: left;
+  border: 1px solid #82ffe061;
+  border-left: 3px solid var(--ice);
+  color: var(--ivory);
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.focusOffer {
+  animation: notify 0.22s;
+  box-shadow: 0 0.4em 1.7em #0010126e;
+}
+.focusOffer img,
+.again img {
+  width: 2.2em;
+}
+.focusOffer b,
+.again b {
+  display: block;
+  font-size: 0.97em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.focusOffer small,
+.again span span {
+  display: block;
+  font:
+    500 0.85em/1.45 Mono,
+    monospace;
+  color: var(--ice);
+  letter-spacing: 0;
+  text-transform: none;
+  margin-top: 0.23em;
+}
+.focusOffer kbd {
+  margin-left: auto;
+}
+.again {
+  margin-bottom: 0.8em;
+  border-color: var(--line);
+  border-top: 0;
+}
+.again:has(:checked),
+.again:hover,
+.focusOffer:hover {
+  border-color: var(--ice);
+  background: #163332;
+}
+.again input {
+  appearance: none;
+  margin: 0 0 0 auto;
+  height: 1.45em;
+  width: 2.63em;
+  flex: none;
+  padding: 0.21em;
+  background: #496065;
+  border-radius: 2em;
+  cursor: pointer;
+}
+.again input::before {
+  content: '';
+  display: block;
+  background: var(--ivory);
+  width: 1.03em;
+  height: 1.03em;
+  border-radius: 50%;
+}
+.again input:checked {
+  background: var(--ice);
+}
+.again input:checked::before {
+  transform: translateX(1.18em);
+  background: #0c2622;
+}
+.again input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.appTime {
+  --chat: #aeafff;
+  --loops: #ff9a76;
+  --stack: #95ffda;
+  font-size: 0.85em;
+  margin: 1.15em 0 1.2em;
+}
+.appTime > div {
+  display: flex;
+  justify-content: space-between;
+}
+.appTime > div:first-child {
+  height: 0.46em;
+  margin-bottom: 0.6em;
+  overflow: hidden;
+  border-radius: 0.14em;
+}
+.appTime i {
+  border-radius: 0;
+  height: 100%;
+}
+.appTime i,
+.appTime span::before {
+  background: var(--chat);
+}
+.appTime i:nth-child(2),
+.appTime span:nth-child(2)::before {
+  background: var(--loops);
+}
+.appTime i:last-child,
+.appTime span:last-child::before {
+  background: var(--stack);
+}
+.appTime span::before {
+  content: '';
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.5em;
+}
+.sheet .learnt:not(:has(+ .again)) {
+  margin-bottom: 0.8em;
+}
+.sheet:has(.appTime) .stats {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.sheet:has(.appTime) .receipt + p {
+  margin: 0.46em 0 0.86em;
+}
+@media (pointer: coarse) {
+  .focusOffer kbd {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  .sheet:has(.stats) {
+    padding: 1.65em 1.38em;
+  }
+  .again img {
+    display: none;
+  }
+  .again span span {
+    font-size: 0.97em;
+  }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) {
+  .focusOffer {
+    font-size: 0.94em;
+    padding: 0.63em;
+  }
+  .focusOffer img {
+    display: none;
+  }
+}

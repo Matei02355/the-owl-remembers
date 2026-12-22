@@ -139,12 +139,13 @@ function signal(key, message) {
   play(key)
   if (message) toast(message)
   if (
-    ['buzz', 'filtered', 'quiet', 'win', 'fail', 'success', 'open', 'close', 'engage'].includes(key) &&
+    ['dismiss', 'quiet', 'win', 'fail', 'success', 'open', 'close', 'engage'].includes(key) &&
     game &&
     !game.daily
   ) {
     data.feed = game.feed.rows
     data.profile = game.planner.save
+    data.focus = game.focus.rows
     save()
   }
   if (key === 'win' || key === 'dispatch' || key === 'wrong') {
@@ -182,7 +183,7 @@ function sheet(id, html = '') {
 function pause() {
   if (game && !game.done && !paused) sheet('pause', ui.pauseScreen(on, music, low, sensitivity))
 }
-function start(mode) {
+function start(mode, assisted = false) {
   removeClip()
   silenceClips()
   audio(on)
@@ -190,8 +191,9 @@ function start(mode) {
   sheet('')
   title.hidden = true
   hud.hidden = false
-  game = new Shift({ mode, memory: data.feed, profile: data.profile, signal })
+  game = new Shift({ mode, memory: data.feed, profile: data.profile, focus: data.focus, signal })
   el.toast.hidden = true
+  if (assisted) game.autoQuiet(true)
   history = []
   free = false
   renderTo(el.radio, '')
@@ -345,7 +347,7 @@ function act(name, button) {
   }
   if (!game) return
   if (name === 'retry') {
-    start(game.mode)
+    start(game.mode, !!$('#guardAgain')?.checked)
     return
   }
   if (name === 'menu') {
@@ -401,6 +403,9 @@ function act(name, button) {
       break
     case 'quiet':
       game.quiet()
+      break
+    case 'autoQuiet':
+      game.autoQuiet()
       break
     case 'face':
       face()
@@ -512,8 +517,9 @@ window.addEventListener('keydown', (e) => {
     escapeKey()
     return
   }
-  if (e.target.matches('input')) return
+  if (e.target.matches('input:not([type=checkbox])')) return
   if (paused === 'report' && k === 'Enter') {
+    if (e.target.matches('button')) return
     e.preventDefault()
     act('retry')
     return
@@ -552,6 +558,10 @@ window.addEventListener('keydown', (e) => {
   if (k === 'KeyM' && game.panel < 0) {
     e.preventDefault()
     mouse.toggle()
+    return
+  }
+  if (k === 'KeyG') {
+    act('autoQuiet')
     return
   }
   if (k === 'KeyX' && game.alert) {
@@ -705,9 +715,11 @@ function draw(g, mark) {
       ? 'Work only ' + Math.ceil(g.silent) + 's'
       : g.cooldown > 0
         ? Math.ceil(g.cooldown) + 's'
-        : 'Quiet'
+        : g.focus.armed
+          ? 'Auto Quiet'
+          : 'Quiet'
   text(el.quiet.querySelector('b'), q)
-  el.quiet.classList.toggle('quietOn', g.silent > 0)
+  el.quiet.classList.toggle('quietOn', g.silent > 0 || !!g.focus.armed)
   el.quiet.disabled = g.cooldown > 0
   el.assist.classList.toggle('enabled', steering)
   text(el.assist.querySelector('b'), steering ? 'Guided' : 'Guide')
@@ -819,11 +831,12 @@ function draw(g, mark) {
       text(focus, g.silent ? 'Quiet on' : g.cooldown ? 'Wait ' + Math.ceil(g.cooldown) + 's' : 'Focus')
     if ($('#piece')) $('#piece').style.left = g.phone.x + '%'
   }
-  if (g.alert !== currentPing) {
-    currentPing = g.alert
-    renderTo(el.pings, currentPing ? ui.banner(g) : '')
+  const notice = g.alert || (!g.phone && g.t < g.focus.offerUntil ? 'offer' : null)
+  if (notice !== currentPing) {
+    currentPing = notice
+    renderTo(el.pings, g.alert ? ui.banner(g) : notice ? ui.focusOffer(g) : '')
   }
-  el.pings.hidden = !currentPing || g.chat
+  el.pings.hidden = !currentPing || g.chat || !!g.phone
   if (g.alert) {
     const limit = g.alert.auto ? 2.3 : 4.65
     const left = clamp(limit - g.t + g.alert.at, 0, limit)

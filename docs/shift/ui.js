@@ -2,7 +2,8 @@ import { tower } from './stack.js'
 import { reel } from './clips.js'
 import { stations } from './floor.js'
 import { reason } from './radio.js'
-import { jobs, sources, modeNames } from './shift.js'
+import { places, phases } from './focus.js'
+import { jobs, modeNames } from './shift.js'
 export const titleId = (id) => String(id + 1).padStart(2, '0')
 export const btn = (action, text, attr = '') =>
   '<button data-action="' + action + '" ' + attr + '>' + text + '</button>'
@@ -152,6 +153,15 @@ const alerts = [
   ['Stack', 'High score', 'Mara beat your tower. 5 floors. Your move.'],
   ['Ops', 'Cooling team', 'Spare coolant ready. Tap to drop 12°C.'],
 ]
+export function focusOffer(g) {
+  const { ctx, cost } = g.focus.plan
+  return btn(
+    'autoQuiet',
+    `<img src="shift/bit.svg" alt=""><span><b>Arm Auto Quiet</b>
+    <small>${places[ctx]} · ~${cost.toFixed(1)}s lost per ping</small></span><kbd>G</kbd>`,
+    'class="focusOffer"',
+  )
+}
 export function banner(g) {
   const a = g.alert,
     [title, sender, copy] = alerts[a.index]
@@ -284,6 +294,7 @@ export function radioText(g, history, language, free) {
         ...(g.thief ? ['Catch thief'] : g.status[3] === 1 && g.rack.mounted < 2 ? ['Install servers'] : []),
         g.panel >= 0 ? 'Hint' : 'What next?',
         'What distracts me?',
+        ...(g.focus.armed ? ['Cancel Auto Quiet'] : g.focus.plan && !g.focus.blocks ? ['Auto Quiet'] : []),
         'Work only',
       ]
     : []
@@ -298,6 +309,32 @@ export function badges(marks) {
   return ['Focus', 'Precision', 'Security']
     .map((name, i) => `<span class="${marks?.[i] ? 'earned' : ''}">${marks?.[i] ? '◆' : '◇'} ${name}</span>`)
     .join('')
+}
+function phoneTime(g) {
+  if (!g.lost) return ''
+  const entries = [
+    ['Chat', g.appTime.chat],
+    ['Loops', g.appTime.clip],
+    ['Stack', g.appTime.game],
+  ]
+  const bands = entries.map(([, t]) => `<i style="width:${(100 * t) / g.lost}%"></i>`).join('')
+  // Apportion the displayed tenths so the three labels add up to Phone time.
+  const tenths = entries.map(([, t]) => Math.floor(t * 10))
+  const left = Math.round(Number(g.lost.toFixed(1)) * 10) - tenths.reduce((a, b) => a + b)
+  const fractions = entries.map(([, t], i) => t * 10 - tenths[i])
+  const order = [0, 1, 2].sort((a, b) => fractions[b] - fractions[a])
+  for (const i of order.slice(0, left)) tenths[i]++
+  const labels = entries
+    .map(([name], i) => `<span>${name} <b>${(tenths[i] / 10).toFixed(1)}s</b></span>`)
+    .join('')
+  return `<section class="appTime" aria-label="Phone time by app"><div aria-hidden="true">${bands}</div><div>${labels}</div></section>`
+}
+function replayPlan(g) {
+  const plan = g.focus.plan
+  if (!plan || g.daily) return ''
+  return `<label class="again"><img src="shift/bit.svg" alt="">
+    <span><b>Auto Quiet on retry</b><span>Block the first personal ping ${phases[plan.ctx]}.<br>Bit estimates ${plan.cost.toFixed(1)}s lost per ping there.</span></span>
+    <input type="checkbox" id="guardAgain" aria-label="Auto Quiet on retry"></label>`
 }
 export function report(g, record, best = false) {
   const win = g.done === 'win' || (g.endless && g.round > 0)
@@ -314,24 +351,21 @@ export function report(g, record, best = false) {
         '<span>' + jobs[i] + ' <b>' + (g.planner.count[i] ? '' : '~') + v.toFixed(1) + 's' + '</b></span>',
     )
     .join('')
-  const rate = g.feed.odds(g.lastBait?.ctx ?? 0)
-  const k = g.feed.choose(g.lastBait?.ctx ?? 0)
-  const last = g.lastBait
-  const insight = last
-    ? 'The feed would try <b>' +
-      sources[k] +
-      '</b> next ' +
-      ['in the aisle', 'at a repair', 'on the last leg'][last.ctx] +
-      '. It estimates a ' +
-      Math.round(rate[k] * 100) +
-      '% chance you’ll engage.'
-    : 'No personal alerts reached you.'
+  const blocked = g.focus.blocks
+  const assist = blocked
+    ? 'Bit filtered ' + blocked + (blocked === 1 ? ' ping' : ' pings') + ' with Auto Quiet'
+    : g.focus.armed
+      ? 'Auto Quiet never triggered'
+      : ''
   return `<div class="sheet"><span class="eyebrow">${modeNames[g.mode]} / ${g.daily ? g.day : 'HALL 07'} &nbsp; · &nbsp; ${best ? 'NEW BEST' : win ? 'ARCHIVED' : 'OFFLINE'}</span><h2>${g.endless ? g.round + (g.round === 1 ? ' backup sent' : ' backups sent') : msg[g.done]}</h2>
   <div class="stats"><div><small>Score</small><b>${pts}</b></div><div><small>Phone time</small><b>${g.lost.toFixed(1)}s</b></div><div><small>Filtered</small><b>${g.blocked}</b></div></div>
+  ${phoneTime(g)}
   <div class="badges">${badges(g.marks)}</div>
-  <p class="receipt">${g.servers} ${g.servers === 1 ? 'server' : 'servers'} installed · ${g.recovered ? 'RAM recovered' : g.saved ? 'RAM saved' : g.thief?.stolen ? 'RAM missing' : 'Lab 07'}<br>${g.loops.history.length} ${g.loops.history.length === 1 ? 'clip' : 'clips'} · ${g.loops.total.toFixed(1)}s scrolling · ${g.high} ${g.high === 1 ? 'floor' : 'floors'} in Stack${g.pulls ? '<br>Resisted ' + g.resisted + ' of ' + g.pulls + ' automatic interruptions' : ''}</p>
+  <p class="receipt">${g.servers} ${g.servers === 1 ? 'server' : 'servers'} installed · ${g.recovered ? 'RAM recovered' : g.saved ? 'RAM saved' : g.thief?.stolen ? 'RAM missing' : 'Lab 07'}${g.pulls ? ' · ' + g.resisted + '/' + g.pulls + ' resisted' : ''}${assist ? '<br>' + assist : ''}</p>
   <p>${win ? (!g.marks[0] ? 'Earn Focus and +250 by dismissing every personal alert.' : !g.marks[1] ? 'Earn Precision by finishing without a repair error.' : !g.marks[2] ? 'Catch the thief before he grabs RAM to earn Security.' : 'All three badges earned. Can you beat your time?') : { power: 'Fix Power earlier, or ask Bit to do it with T.', heat: 'Try Cooling first. Open Ops alerts for spare coolant.', time: 'Send Bit to a station and use Q to filter personal alerts.' }[g.done]}</p>
-  <div class="learnt"><small>Bit’s repair estimates · ${g.planner.count.some(Boolean) ? 'updated' : 'starting pace'}</small><div>${learning}</div></div><p class="insight">${insight}</p><small>BEST &nbsp; ${record} &nbsp; / &nbsp; ERRORS &nbsp; ${g.mistakes} &nbsp; / &nbsp; ${g.t.toFixed(1)}s</small>
+  <div class="learnt"><small>Bit’s repair estimates · ${g.planner.count.some(Boolean) ? 'updated' : 'starting pace'}</small><div>${learning}</div></div>
+  ${replayPlan(g)}
+  <small>BEST &nbsp; ${record} &nbsp; / &nbsp; ERRORS &nbsp; ${g.mistakes} &nbsp; / &nbsp; ${g.t.toFixed(1)}s</small>
   <div class="actions">${btn('retry', 'Run again &nbsp; ↵', 'class="primary"')}${btn('menu', 'Main menu')}</div></div>`
 }
 export function pauseScreen(on, music, low, look) {
@@ -352,6 +386,7 @@ export function guide() {
  <p><b>Catch the RAM thief.</b> After two repairs follow the red arrows. Sprint past his dodge. Face him up close and press E. If he steals RAM, cut him off at a turn. At 04, pick two sticks for each server’s exact GB total. Press Space to install each machine, then E to submit.</p>
  <p><b>B · Send Bit.</b> Your drone learns how long your repairs take and compares routes. Use its suggestion or press <b>T</b> for the shift radio. Try “fix power”. One repair per shift. Free chat is an optional language model. The 5T computer is fictional.</p>
  <p><b>Q · Quiet.</b> Mute distractions for 18s. X or × dismisses a ping. Some open Loops or Stack automatically. Close with Esc within 3s before interacting to keep your bonus. F checks pings. P opens Loops. Swipe, scroll or use ↑ ↓. Double tap to like. Comments last one run.</p>
+ <p><b>G · Auto Quiet.</b> After a ping pulls you in, Bit learns where you lose time. Arm it with G, the prompt or Shift radio. Bit spends one regular Quiet charge on a personal alert there when ready. Ops still gets through. Press G again to cancel before it fires.</p>
  <p><b>Earn the three badges.</b> Finish a backup without engaging with your phone, without repair errors, or before any RAM is stolen. You can earn each badge on a different run.</p>
  <p><b>Daily run</b> changes at midnight UTC. <b>Overtime</b> keeps the clock running across backups. Expect binary patching on the daily board and after your first overtime upload.</p>
  ${btn('back', 'Got it', 'class="primary"')}</div>`

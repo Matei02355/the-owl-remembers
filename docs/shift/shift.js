@@ -1,4 +1,5 @@
 import { Loops } from './loops.js'
+import { Focus, phases } from './focus.js'
 import { Rack, Thief } from './incident.js'
 import { Planner, travelSpeed, repairDuration } from './dispatch.js'
 import { clamp, walk, rand, distance, stations, waypoint, route } from './floor.js'
@@ -77,6 +78,7 @@ export class Shift {
     day = datestr(),
     memory,
     profile,
+    focus,
     signal = () => {},
   } = {}) {
     this.mode = mode
@@ -86,6 +88,8 @@ export class Shift {
     this.seed = this.daily ? Number(day.replaceAll('-', '')) : seed
     this.rng = rand(this.seed)
     this.feed = new Feed(this.daily ? null : memory)
+    this.focus = new Focus(this.daily ? null : focus)
+    this.appTime = { chat: 0, clip: 0, game: 0 }
     this.planner = new Planner(this.daily ? null : profile)
     this.signal = signal
     this.total = 0
@@ -179,7 +183,9 @@ export class Shift {
     return this.status.filter((v) => v === 2).length
   }
   get context() {
-    return this.panel !== -1 ? 1 : this.serial === 3 ? 2 : 0
+    if (this.panel === 3) return 2
+    if (this.panel !== -1) return 1
+    return this.serial === 3 && !this.hunting ? 2 : 0
   }
   selectNext() {
     if (this.status.slice(0, 3).every((n) => n === 2)) this.status[3] = 1
@@ -193,13 +199,32 @@ export class Shift {
   pulse(kind, message = '') {
     this.signal(kind, message)
   }
-  quiet() {
+  autoQuiet(enable = !this.focus.armed) {
+    const f = this.focus
+    if (this.done || this.phone) return ''
+    const plan = f.armed ?? f.plan
+    if (f.blocks || (enable && !plan)) {
+      const note = f.blocks
+        ? 'Bit already used Auto Quiet this shift.'
+        : 'Bit needs a distracting alert to learn from first.'
+      this.pulse('click', note)
+      return note
+    }
+    f.armed = enable ? plan : null
+    f.offerUntil = 0
+    const note = f.armed ? 'Auto Quiet armed · Personal pings ' + phases[f.armed.ctx] : 'Auto Quiet off'
+    this.pulse('click', note)
+    return note
+  }
+  quiet(byBit = false) {
     if (this.done || this.cooldown > 0) return false
     this.silent = 18
     this.cooldown = 29
+    this.focus.filtering = byBit
     if (this.alert && !this.alert.work) this.dismiss(true)
     if (this.phone) this.closePhone()
-    this.pulse('quiet', 'Work only · 18s')
+    this.focus.offerUntil = 0
+    this.pulse('quiet', byBit ? 'Bit blocked a ping · Work only 18s' : 'Work only · 18s')
     return true
   }
   dismiss(filtered = false) {
@@ -207,20 +232,32 @@ export class Shift {
     if (!a) return
     if (!a.work) {
       this.feed.observe(a.ctx, a.index, false)
+      this.focus.observe(a.ctx, 0)
       if (filtered) this.blocked++
       else this.ignored++
+      this.pulse('dismiss')
     }
     this.alert = null
   }
   ping(work = false) {
     if (this.alert || this.phone) return
+    const ctx = this.context
+    // Bet the existing Quiet charge once per shift. Lock the target when
+    // the player arms it. Never spend the charge on an Ops offer.
+    if (!work && !this.cooldown && this.focus.armed?.ctx === ctx) {
+      this.focus.armed = null
+      this.focus.blocks++
+      this.blocked++
+      this.quiet(true)
+      return
+    }
     if (!work && this.silent > 0) {
       this.blocked++
+      if (this.focus.filtering) this.focus.blocks++
       this.pulse('filtered')
       return
     }
-    const ctx = this.context,
-      index = work ? 3 : this.feed.choose(ctx)
+    const index = work ? 3 : this.feed.choose(ctx)
     // An ignored preview can take over the screen. Quiet and the dismiss
     // control prevent that. Never force a work alert or an in-flight install.
     // Sample both takeovers, then favour the distraction the feed picked.
@@ -245,7 +282,7 @@ export class Shift {
     }
     this.feed.observe(a.ctx, a.index, true)
     this.lastBait.open = true
-    this.openPhone(a.index)
+    this.openPhone(a.index, false, null, a)
   }
   pullIn() {
     const a = this.alert
@@ -263,7 +300,7 @@ export class Shift {
     this.lastBait.open = true
     this.pulse('engage')
   }
-  openPhone(index = 1, manual = false, forced = null) {
+  openPhone(index = 1, manual = false, forced = null, origin = forced) {
     if (this.done || this.phone || this.chat || this.rack.slide) return false
     this.started = true
     if (manual) {
@@ -274,6 +311,8 @@ export class Shift {
     if (!forced) this.opened++
     this.phone = {
       forced,
+      origin,
+      startLost: this.lost,
       engaged: !forced,
       index,
       thread: this.messages % 4,
@@ -308,10 +347,18 @@ export class Shift {
     this.phone.direction = dir
     this.pulse('swipe')
   }
+  learnPhone() {
+    const { origin, startLost, engaged } = this.phone
+    if (!origin) return
+    this.focus.observe(origin.ctx, engaged ? this.lost - startLost : 0)
+    if (engaged && !this.cooldown && !this.focus.armed && !this.focus.blocks && this.focus.plan)
+      this.focus.offerUntil = this.t + 5.2
+  }
   closePhone() {
     if (!this.phone) return
     const elapsed = this.t - this.phone.started
     const resisted = !this.phone.engaged
+    this.learnPhone()
     if (resisted) {
       this.resisted++
       const a = this.phone.forced
@@ -603,6 +650,7 @@ export class Shift {
     this.panel = -1
     this.chat = false
     this.alert = null
+    if (this.phone) this.learnPhone()
     this.phone = null
     this.pulse(why === 'win' ? 'success' : 'fail')
   }
@@ -672,6 +720,7 @@ export class Shift {
     if (this.phone) {
       this.lost += dt
       const a = this.phone
+      this.appTime[a.screen] += dt
       if (!a.engaged && this.t - a.started >= 3) this.engage()
       if (a.screen === 'clip') {
         this.loops.total += dt
