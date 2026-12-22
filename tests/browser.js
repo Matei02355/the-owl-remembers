@@ -135,6 +135,7 @@ try {
   await shot('power')
   const kw = Number(await $('.watt strong').last().textContent())
   for (const sw of await $('.fuses button').all()) {
+    if (!(await $('.fuses').count())) break
     const w = parseInt(await sw.locator('span').textContent())
     if ((kw / 10) & (w / 10)) await sw.click()
   }
