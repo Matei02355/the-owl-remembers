@@ -1,0 +1,491 @@
+import { Planner } from './dispatch.js'
+import { clamp, walk, rand, distance, stations, waypoint, route } from './floor.js'
+export const modeNames = { shift: 'Night shift', daily: 'Daily run', endless: 'Overtime' }
+export const sources = ['Group chat', 'Clips', 'Arcade']
+export const datestr = () => new Date().toISOString().slice(0, 10)
+export const jobs = stations.map((s) => s.name)
+function shuffle(list, rng) {
+  const copy = list.slice()
+  for (let n = list.length; n > 1; n--) {
+    const j = Math.floor(rng() * n)
+    ;[copy[n - 1], copy[j]] = [copy[j], copy[n - 1]]
+  }
+  return copy
+}
+// Contextual UCB bandit. The feed learns which type of notification earns
+// an open while walking, at a workbench, or on the last leg of a run.
+export class Feed {
+  constructor(data) {
+    this.rows = Array.from({ length: 3 }, (_, k) =>
+      Array.from({ length: 3 }, (_, i) => {
+        const [hits, n] = Array.isArray(data?.[k]?.[i]) ? data[k][i] : []
+        return Number.isSafeInteger(hits) && Number.isSafeInteger(n) && n >= hits && hits >= 0 && n <= 100000
+          ? [hits, n]
+          : [0, 0]
+      })
+    )
+  }
+  odds(ctx) {
+    return this.rows[ctx].map(([hits, n]) => (hits + 1) / (n + 2))
+  }
+  choose(ctx) {
+    const sum = this.rows[ctx].reduce((n, b) => n + b[1], 0)
+    const values = this.odds(ctx).map(
+      (p, i) => p + 0.26 * Math.sqrt(Math.log(2 + sum) / (1 + this.rows[ctx][i][1]))
+    )
+    return values.indexOf(Math.max(...values))
+  }
+  observe(ctx, index, open) {
+    const row = this.rows[ctx][index]
+    row[1]++
+    row[0] += Number(open)
+    if (row[1] >= 100000) {
+      row[0] >>= 1
+      row[1] >>= 1
+    }
+  }
+}
+function makeBoard(rng, round, daily) {
+  const pool = shuffle([0, 1, 2], rng)
+  if (pool.every((a, i) => i === a)) pool.reverse()
+  const weights = shuffle([10, 20, 40, 80], rng)
+  const masks = [3, 5, 6, 7, 9, 10, 11, 12, 13, 14]
+  const pattern = masks[Math.floor(rng() * masks.length)]
+  const watts = weights.reduce((a, b, i) => a + (pattern & (1 << i) ? b : 0), 0)
+  return {
+    pool,
+    links: [],
+    wire: null,
+    weights,
+    watts,
+    load: 0,
+    levels: shuffle([0.31, 0.68, 0.49, 0.79], rng),
+    pumps: 0,
+    need: daily ? 3 : round >= 2 ? 3 : 2,
+    span: Math.max(0.09, 0.161 - 0.013 * round - (daily ? 0.026 : 0)),
+    gauge: 0,
+    phase: 0,
+  }
+}
+export class Shift {
+  constructor({
+    mode = 'shift',
+    seed = Date.now(),
+    day = datestr(),
+    memory,
+    profile,
+    signal = () => {},
+  } = {}) {
+    this.mode = mode
+    this.day = day
+    this.daily = mode === 'daily'
+    this.endless = mode === 'endless'
+    this.seed = this.daily ? Number(day.replaceAll('-', '')) : seed
+    this.rng = rand(this.seed)
+    this.feed = new Feed(this.daily ? null : memory)
+    this.planner = new Planner(this.daily ? null : profile)
+    this.signal = signal
+    this.total = 0
+    this.round = 0
+    this.player = { x: 0, z: 7.55, yaw: 0, pitch: -0.032, speed: 0, step: 0 }
+    this.bot = { x: 1.55, z: 5.7 }
+    this.done = null
+    this.t = 0
+    this.started = false
+    this.heat = this.daily ? 54 : 39
+    this.battery = 100
+    this.left = this.daily ? 61 : 90
+    this.opened = 0
+    this.lost = 0
+    this.ignored = 0
+    this.blocked = 0
+    this.high = 0
+    this.points = 0
+    this.silent = 0
+    this.cooldown = 0
+    this.chat = false
+    this.phone = null
+    this.alert = null
+    this.sent = 0
+    this.buzzAt = 2.1
+    this.bonusAt = 14.6
+    this.lastBait = null
+    this.active = null
+    this.combos = 0
+    this.mistakes = 0
+    this.bestCombo = 0
+    this.newBoard()
+  }
+  newBoard() {
+    this.status = [1, 1, 1, 0]
+    this.panel = -1
+    this.task = null
+    this.spent = false
+    this.order = this.daily || this.round > 0 ? shuffle([0, 1, 2], this.rng) : [0, 1, 2]
+    this.board = makeBoard(this.rng, this.round, this.daily)
+    this.serial = this.order[0]
+  }
+  get target() {
+    return stations[this.serial]
+  }
+  get dist() {
+    return distance(this.player, this.target)
+  }
+  get nearby() {
+    const p = this.player
+    return stations.findIndex((s) => distance(p, s) < 2.97)
+  }
+  get power() {
+    return this.board.weights.reduce((n, w, i) => n + (this.board.load & (1 << i) ? w : 0), 0)
+  }
+  get window() {
+    return this.board.levels[this.board.pumps]
+  }
+  get amount() {
+    return this.status.filter((v) => v === 2).length
+  }
+  get context() {
+    return this.panel !== -1 ? 1 : this.serial === 3 ? 2 : 0
+  }
+  selectNext() {
+    if (this.status.slice(0, 3).every((n) => n === 2)) this.status[3] = 1
+    this.serial = this.order.find((i) => this.status[i] === 1) ?? 3
+  }
+  setTarget(i) {
+    if (this.status[i] !== 1) return false
+    this.serial = i
+    return true
+  }
+  pulse(kind, message = '') {
+    this.signal(kind, message)
+  }
+  quiet() {
+    if (this.done || this.cooldown > 0) return false
+    this.silent = 18
+    this.cooldown = 29
+    if (this.alert && !this.alert.work) this.dismiss(true)
+    if (this.phone) this.closePhone()
+    this.pulse('quiet', 'Work only · 18s')
+    return true
+  }
+  dismiss(filtered = false) {
+    const a = this.alert
+    if (!a) return
+    if (!a.work) {
+      this.feed.observe(a.ctx, a.index, false)
+      if (filtered) this.blocked++
+      else this.ignored++
+    }
+    this.alert = null
+  }
+  ping(work = false) {
+    if (this.alert || this.phone) return
+    if (!work && this.silent > 0) {
+      this.blocked++
+      this.pulse('filtered')
+      return
+    }
+    const ctx = this.context,
+      index = work ? 3 : this.feed.choose(ctx)
+    this.alert = { work, index, ctx, at: this.t, n: this.sent++ }
+    if (!work) {
+      const row = this.feed.rows[ctx][index]
+      this.lastBait = { ctx, index, p: this.feed.odds(ctx)[index], seen: row[1] }
+    }
+    this.pulse(work ? 'ops' : 'buzz')
+  }
+  check() {
+    const a = this.alert
+    if (!a || this.done) return
+    this.alert = null
+    if (a.work) {
+      this.heat = Math.max(24, this.heat - 12)
+      this.pulse('win', 'Ops accepted · −12°C')
+      return
+    }
+    this.feed.observe(a.ctx, a.index, true)
+    this.pulse('open')
+    this.opened++
+    this.lastBait.open = true
+    this.phone = {
+      index: a.index,
+      started: this.t,
+      screen: a.index === 2 ? 'game' : a.index === 1 ? 'clip' : 'chat',
+      count: 0,
+      blocks: [{ x: 32, w: 36 }],
+      x: 0,
+      dir: 1,
+      over: false,
+    }
+  }
+  closePhone() {
+    this.phone = null
+    this.buzzAt = this.t + 5.4
+    this.pulse('close')
+  }
+  more() {
+    const p = this.phone
+    if (!p) return
+    if (p.screen === 'game') {
+      if (p.over) {
+        p.over = false
+        p.blocks = [{ x: 32, w: 36 }]
+        p.x = 0
+        return
+      }
+      const last = p.blocks.at(-1),
+        x = Math.max(p.x, last.x)
+      const w = Math.min(p.x + last.w, last.x + last.w) - x
+      if (w < 1) {
+        p.over = true
+        this.pulse('wrong')
+        return
+      }
+      p.blocks.push({ x, w })
+      p.dir = p.blocks.length % 2 ? -1 : 1
+      p.x = p.dir > 0 ? 0 : 100 - w
+      if (p.blocks.length - 1 > this.high) {
+        this.high = p.blocks.length - 1
+        this.points += 25
+      }
+      this.pulse('click')
+    } else {
+      p.count++
+      if (p.screen === 'chat' && p.count >= 2) p.screen = 'game'
+      this.pulse('open')
+    }
+  }
+  interact() {
+    if (this.done || this.phone || this.chat) return false
+    if (this.panel >= 0) {
+      this.panel = -1
+      this.pulse('close')
+      return
+    }
+    const id = this.nearby
+    if (id < 0) {
+      this.pulse('notice', 'Walk up to a numbered station')
+      return false
+    }
+    if (this.status[id] !== 1) {
+      this.pulse(
+        'notice',
+        this.status[id] === 2
+          ? 'System online'
+          : this.status[id] === 3
+            ? 'Bit is working here'
+            : 'Restore all three systems first'
+      )
+      return false
+    }
+    if (id === 3) {
+      this.upload()
+      return true
+    }
+    this.serial = id
+    this.panel = id
+    this.buzzAt = Math.min(this.buzzAt, this.t + 1.86)
+    this.pulse('open')
+    return true
+  }
+  error() {
+    this.mistakes++
+    this.combos = 0
+    this.heat += 3
+    this.pulse('wrong', 'Misfire · +3°C')
+    if (this.heat >= 100) this.finish('heat')
+  }
+  solve(value) {
+    if (this.panel < 0 || this.done || this.phone || this.chat) return false
+    const b = this.board
+    if (this.panel === 0) {
+      if (!Number.isInteger(value) || value < 0 || value > 5) return
+      if (value < 3) {
+        b.wire = b.links.includes(value) ? null : value
+        this.pulse('click')
+        return
+      }
+      const match = b.pool[value - 3]
+      if (b.wire === null || b.links.includes(match)) return
+      if (b.wire !== match) {
+        this.error()
+        return
+      }
+      b.links.push(match)
+      b.wire = null
+      if (b.links.length < 3) {
+        this.pulse('connect')
+        return
+      }
+    } else if (this.panel === 1) {
+      if (!Number.isInteger(value) || value < 0 || value > 3) return
+      b.load ^= 1 << value
+      if (this.power > b.watts) {
+        b.load = 0
+        this.error()
+        return
+      }
+      if (this.power !== b.watts) {
+        this.pulse('click')
+        return
+      }
+    } else {
+      if (Math.abs(b.gauge - this.window) > b.span) {
+        this.error()
+        return
+      }
+      b.pumps++
+      if (b.pumps < b.need) {
+        this.pulse('connect')
+        return
+      }
+    }
+    this.complete(this.panel, false)
+    return true
+  }
+  complete(i, remote) {
+    this.status[i] = 2
+    if (this.panel === i) this.panel = -1
+    this.total++
+    if (!remote) this.planner.observe(i)
+    if (i === 2) this.heat = Math.max(23, this.heat - 24)
+    if (i === 1) this.battery = 100
+    this.combos++
+    this.bestCombo = Math.max(this.combos, this.bestCombo)
+    this.points += remote ? 180 : 300 + 50 * (this.combos - 1)
+    if (this.serial === i || this.status.slice(0, 3).every((n) => n === 2)) this.selectNext()
+    this.pulse(
+      'win',
+      (remote ? 'Bit fixed ' : '') + jobs[i] + (remote ? '' : ' online') + (i === 2 ? ' · −24°C' : '')
+    )
+  }
+  dispatch(id) {
+    if (this.task || this.spent || this.status[id] !== 1 || id === 3 || this.done) return false
+    const idea = this.planner.recommend(this)
+    if (idea?.helper === id) this.order = [...idea.order, id]
+    this.spent = true
+    this.task = { id, path: route(this.bot, waypoint(stations[id])), time: 4.25 }
+    if (this.panel === id) this.panel = -1
+    this.status[id] = 3
+    this.selectNext()
+    this.pulse('dispatch', 'Bit dispatched · ' + jobs[id])
+    return true
+  }
+  updateBot(dt) {
+    const b = this.bot,
+      job = this.task
+    let spot = job?.path[0]
+    if (job && !spot) {
+      job.time -= dt
+      if (job.time <= 0) {
+        this.task = null
+        this.complete(job.id, true)
+      }
+      return
+    }
+    if (!spot) {
+      const p = this.player
+      if (distance(b, p) < 2.25) return
+      spot = route(b, p)[0]
+    }
+    const d = distance(b, spot),
+      u = Math.min(1, (dt * (job ? 3.9 : 3.3)) / Math.max(0.001, d))
+    b.x += (spot.x - b.x) * u
+    b.z += (spot.z - b.z) * u
+    if (job && d < 0.09) job.path.shift()
+  }
+  upload() {
+    this.round++
+    this.points += 400 + Math.ceil(this.left) * 5 + (this.opened === (this.openedAtRound || 0) ? 250 : 0)
+    if (!this.endless) {
+      this.finish('win')
+      return
+    }
+    this.heat = Math.max(26, this.heat - 8)
+    this.left = Math.min(85, this.left + Math.max(17, 44 - this.round * 3))
+    this.battery = 100
+    this.openedAtRound = this.opened
+    this.newBoard()
+    this.pulse('win', 'Backup sent · Shift ' + (this.round + 1))
+  }
+  finish(why) {
+    if (this.done) return
+    this.done = why
+    this.panel = -1
+    this.chat = false
+    this.alert = null
+    this.phone = null
+    this.pulse(why === 'win' ? 'success' : 'fail')
+  }
+  advance(dt, input = {}) {
+    if (this.done || this.free) return
+    if (!this.started) {
+      if (!input.x && !input.z && !this.task && !this.chat && !input.start) return
+      this.started = true
+    }
+    // The radio slows the simulation for typing. Personal apps run in real time.
+    dt *= this.chat ? 0.17 : 1
+    for (let rest = dt; rest > 1e-8 && !this.done; rest -= 0.025) this.step(Math.min(0.025, rest), input)
+  }
+  step(dt, input) {
+    this.t += dt
+    this.left = Math.max(0, this.left - dt)
+    this.silent = Math.max(0, this.silent - dt)
+    this.cooldown = Math.max(0, this.cooldown - dt)
+    const hot = this.status[2] !== 2
+    const volts = this.status[1] === 2
+    this.heat = clamp(
+      this.heat + dt * ((hot ? 0.77 : 0.088) + (volts && hot ? 0.28 : 0) + this.round * 0.068),
+      22,
+      100
+    )
+    this.battery = clamp(this.battery + dt * (volts ? 1 : -1.38), 0, 100)
+    if (this.left <= 0 || this.heat >= 100 || !this.battery) {
+      this.finish(this.left <= 0 ? 'time' : !this.battery ? 'power' : 'heat')
+      return
+    }
+    const p = this.player,
+      walkable = !this.chat && !this.phone && this.panel < 0
+    const x = walkable ? input.x || 0 : 0,
+      z = walkable ? input.z || 0 : 0
+    const mag = Math.hypot(x, z),
+      pace = input.fast ? 6.25 : 4.12
+    const amt = (dt * pace) / Math.max(1, mag)
+    if (walkable) p.yaw += (input.spin || 0) * 2.21 * dt
+    const dx = Math.cos(p.yaw) * x + Math.sin(p.yaw) * z,
+      dz = Math.sin(p.yaw) * x - Math.cos(p.yaw) * z
+    if (mag) walk(p, dx * amt, dz * amt)
+    p.speed += (Math.min(1, mag) - p.speed) * Math.min(1, dt * 11)
+    p.step += dt * pace * 2.39 * p.speed
+    this.updateBot(dt)
+    const b = this.board
+    if (this.panel >= 0 && !this.phone && !this.chat) this.planner.elapsed[this.panel] += dt
+    if (this.panel === 2 && !this.phone) {
+      b.phase += dt * (2.08 + this.round * 0.19 + (this.daily ? 0.36 : 0))
+      b.gauge = 0.5 - 0.5 * Math.cos(b.phase)
+    }
+    if (this.phone) {
+      this.lost += dt
+      const a = this.phone
+      if (a.screen === 'game' && !a.over) {
+        const max = 100 - a.blocks.at(-1).w
+        a.x += a.dir * dt * (42 + 5 * a.blocks.length)
+        if (a.x <= 0 || a.x >= max) {
+          a.x = clamp(a.x, 0, max)
+          a.dir *= -1
+        }
+      }
+    } else if (!this.chat) {
+      if (this.alert && this.t - this.alert.at > 4.65) this.dismiss()
+      if (!this.alert) {
+        if (this.t >= this.bonusAt) {
+          this.ping(true)
+          this.bonusAt = this.t + 24
+        } else if (this.t >= this.buzzAt) {
+          this.ping()
+          this.buzzAt = this.t + 6.6 + this.rng() * 2
+        }
+      }
+    }
+  }
+}

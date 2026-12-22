@@ -1,88 +1,65 @@
-# The Owl Remembers
+# Do Not Disturb
 
-**[Play now in your browser](https://matei02355.github.io/the-owl-remembers/)** · [Route AI](docs/game/brain.js) · [Notification AI](docs/game/distractions.js) · [Owl-5T](#run-the-data-center) · [Run the tests](#run-it-locally)
+**[Play the night shift](https://matei02355.github.io/the-owl-remembers/)** · [How Bit plans a repair](docs/shift/dispatch.js) · [How the feed learns](docs/shift/shift.js) · [Controls](#controls)
 
-A 3D rooftop heist about checking your phone at exactly the wrong moment. You have one job. Get the moon shard home before the clock runs out. The owl learns where to wait for you and which notification will make you stop.
+I sit down to finish one task, a group chat lights up, and one quick reply turns into a scroll. In this first-person game I have 90 seconds to get a backup out of a failing data center. There's a phone in my pocket with a game on it.
 
-![A fox uses Focus to slip through a clockwork owl’s searchlight on a 3D rooftop bridge](media/quiet-crossing.jpg)
+![An illuminated aisle of cabinets leading to the network panel with a handheld scanner and Bit hovering beside the operator](media/night-shift.jpg)
 
-## Try the experiment
+## A first shift
 
-1. Open **Play story** in a fresh session. Hold **D** to the shard, then **A** all the way home. Stay on the center bridge.
-2. Select **Rematch**. Read the owl’s prediction, then try the same path. On the first run the owl patrolled. Now it should call Center at **70%** and move to intercept.
-3. Watch the replay. The gold strip marks the predicted bridge. The dotted turquoise line is your actual route.
-4. Try again. Turn south at the first junction, mute a notification with **Space** and come back by the north bridge. Or time two bursts of Focus to slip through Center.
+Walk down the center aisle to Network. When a personal message arrives, try opening it. Two quick replies lead to **Stack**, a playable game on the phone. Drop a block and watch how much time you spend there. The server clock, battery and heat keep going.
 
-The percentage is a model estimate for this crossing. You can change it with your play. **Owl memory → Forget routes** resets the model while keeping your scores.
+Put the phone away. Ask Bit **“What distracts me?”** and **“Best plan?”**. Give the drone one job, such as **“Fix power”**, and watch it travel to the cabinet. Match the three cable pairs yourself, time the coolant pumps, then head to **04 Uplink** to send the backup. Each station also works manually.
 
-## A notification is a choice
+On a second run, use **Quiet**. Personal pings are filtered for 18 seconds. The cooling team's messages still get through. Accepting one takes 12 °C off the core. Sending a backup with no personal opens earns 250 extra points. Your score also reflects speed and consecutive clean repairs. Delegating can save time but pays fewer points.
 
-A group chat, a like or a short clip pops up over the city. Opening one earns 50 points, costs five seconds and draws the owl to your location. The fox stops while you check your phone. The clock keeps running. Each reply or extra post earns another 15 points and costs two more seconds.
+## Controls
 
-Ignore the preview for free, or mute it with Focus for two extra seconds. A quiet delivery earns another 60 points. The end screen shows your choices and how much time you gave up.
+| Action | Desktop | Touch |
+|---|---|---|
+| Move or run | WASD or up/down arrows, Shift to run | Left stick |
+| Turn | Drag the view or use left/right arrows | Swipe the room |
+| Toggle automatic steering | R then walk forward | Guide and push the stick up |
+| Use a station | E or click the prompt | Tap the prompt |
+| Patch cables | 1–3 on the left, 4–6 on the right, or click | Tap matching letters |
+| Power switches | 1–4 or click | Tap to match the required kW |
+| Lock the pressure | Space or click | Tap while the needle is green |
+| Quiet / open alert / radio | Q / F / T | Quiet / alert / Bit chat |
+| Put away, close or pause | Escape | Close or pause button |
 
-| Action | Keyboard | Touch |
-| --- | --- | --- |
-| Move | WASD or arrow keys | Drag the stick |
-| Focus | Space | Tap Focus while steering |
-| Jump over a gate or out of the light | Shift or J | Jump |
-| Check or reply | E | Tap a preview action |
-| Dismiss or put away | Q | Close or Put phone away |
-| Follow or see all bridges | C or camera button | Camera button |
-| Orbit the follow camera | Drag, scroll to zoom, double-click to reset | Drag the city |
-| Pause | Escape or pause button | Pause button |
-| Retry | R on the result screen | Rematch or One more try |
+**Daily run** gives everyone the same UTC date seed, route order, cable pattern, breaker combination and harder coolant calibration. Daily play uses a fresh profile. **Overtime** carries the clock across backups. Every successful delivery buys a little less time and the pumps get faster.
 
-Focus lasts 1.6 seconds. It makes the fox faster and invisible, muffles pings, and shields against currents. The next burst is available 4.8 seconds after activation. Crescent tiles also hide the fox. You have about half a second to escape the owl’s beam.
+## The AI in the room
 
-## Ways to play
+1. **The phone competes for attention.** A contextual upper-confidence-bound bandit chooses between group chat, clips and an arcade challenge. It keeps separate counts while walking, repairing and returning to Uplink. Each estimate begins at (opens + 1) / (resolved alerts + 2). An exploration bonus gives less familiar distractions a turn. In the radio, “What distracts me?” explains the most recent choice.
+2. **Bit learns to split the workload.** The [planner](docs/shift/dispatch.js) estimates your hands-on time at each station using recency-weighted observations. It excludes time on the phone, in chat and on jobs done by Bit. A [visibility graph](docs/shift/floor.js) routes around the actual cabinets. The planner tests every remaining assignment and repair order, including keeping the battery charge, and penalizes routes that risk overheating or losing power. Bit gets one repair per shift.
+3. **Two ways to talk.** [Shift radio](docs/shift/radio.js) matches game commands and reports live state. It runs the shift clock at 17% speed for typing. Try “Show cooling”, “Fix network”, “Status” or “Work only”. **Free chat** pauses the shift and offers an optional download of about 160 MB. [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) runs locally via [Transformers.js](https://github.com/huggingface/transformers.js) in a [Web Worker](docs/shift/language.js). It can give inaccurate replies and has no access to the game controls.
 
-- **Story** connects Bellroof Quarter, the timed stalls of Lantern Market and the currents of Tideworks. Each district tracks three marks for delivery, a quiet run and collecting at least four stars on a successful run. Visit any of them from **Districts**.
-- **Midnight Rush** starts with a 60-second clock. Bank multiple shards in your last Story district. Each successive star in a haul is worth more. A capture loses the current haul and three seconds. Banked scores survive.
-- **Daily Challenge** gives everyone the same UTC date seed, district, starting owl, key and pings. Get the key first. Each attempt resets that owl. Your best score for the day stays local.
-- **Rival Owl** opens from a challenge link. Open **Owl memory → Challenge a friend**, or share after a run. A friend gets a Story heist against the exact saved weights in the selected district. Retries restore that snapshot.
+The five-trillion-parameter data center is fictional. Game AI works without a key, account or model download. Scores and learning live in browser storage. Clearing site data clears that history. Phone alerts are simulated. The game never requests the device’s notifications. Free chat fetches runtime and model files from jsDelivr and Hugging Face when you opt in. Message text stays in the browser.
 
-## Run the data center
+## Running and testing
 
-Open **Run the data center** on the title screen, or choose **Ask the owl** after a heist. Drag the 3D server hall to look around.
-
-- Ask **What distracts me?** or **My last run** for a readout based on your decisions.
-- Type **train south**. A fresh owl’s estimate changes from 33% to 64%. **Face this owl** starts a heist against the altered copy. Your own owl stays intact.
-- Select **Start shift**. Train South, North and Center to 70% in that order. You have 25 seconds and 1,850 kJ. Turbo triples the training rate and heats the racks. Cooling uses extra power. At 95 °C training stops until the core drops below 63 °C.
-
-**Owl-5T is a fictional character.** The [chat console](docs/game/operator.js) matches local commands and writes scripted replies with live statistics. The five-trillion-parameter computer is part of the story. The two learning systems below run in the browser.
-
-## How the owl learns
-
-[Memory](docs/game/brain.js) implements a three-class logistic regression in plain JavaScript. Before each leg, it estimates North, Center and South with a softmax over 36 weights. The 12 inputs encode a bias, direction, district, previous bridge, a heard notification, Rush and whether this is the first choice.
-
-At 49% confidence or above, the owl commits to a bridge. Otherwise it patrols. When the fox crosses the decision line, the model takes one stochastic gradient step on cross-entropy with weight decay and bounded weights. The prediction uses the inputs frozen **before** the crossing. An audible ping can interrupt the guard’s flight. The model never reads a future input.
-
-[Notification learning](docs/game/distractions.js) uses a Beta(1,1) prior for each type. Its estimated chance of an open is (opens + 1) / (previews resolved + 2). The first notification in each group of three is the highest estimate. The next two explore the other types. Open group chat once, for example, and the next run starts with a 67% estimate for that type. **Owl memory** displays both sets of predictions.
-
-[Simulation](docs/game/sim.js) owns movement, jumps, collisions, noise, timing and replay frames. The [3D renderer](docs/game/scene.js) uses Three.js and WebGL 2 for the animated characters, sloping rooftops, three bridges and searchlight. It replays recorded positions and predictions without rerunning training. Devices without WebGL 2 get a [Canvas 2D view](docs/game/view.js). [Browser controls](docs/game/main.js) keep Story and Rush learning on your device and isolate challenge models.
-
-The game requires no account, inference service or API key. It never requests notification access. Pings are fictional. Clearing browser storage erases progress. If storage is blocked, play still works in memory. A challenge is a 424-character URL fragment carrying a version, district, seed, model weights and aggregate counts. Older 408-character links also work. Chat text stays out of links. Inputs are range-checked. Links are editable, so scores are for friendly play. The game has no global leaderboard.
-
-## Run it locally
-
-With a recent Node.js release, run `npm start` and open [localhost](http://127.0.0.1:4173/). GitHub Pages serves [docs](docs) directly. Three.js is bundled locally with its [MIT license](docs/vendor/THREE-LICENSE.txt). Run `npm ci` and `npm run vendor` to regenerate the bundle.
+Use a WebGL 2 browser. Select **Low FX** to skip the second camera used for floor reflections. Touch devices default to this setting.
 
 ```sh
-npm test
 npm ci
-npm run test:browser
+npm start
 ```
 
-The simulation tests need only Node. Keep the local server running for the browser checks. The browser suite uses Playwright with installed Google Chrome. For WebKit, install its browser binary with `npx playwright install webkit` and set `ENGINE=webkit`. To test the deployment set `GAME_URL=https://matei02355.github.io/the-owl-remembers/`. Set `SHOTS` to an output directory to keep screenshots.
+Open [localhost](http://127.0.0.1:4173/). GitHub Pages serves [docs](docs) directly. Run in another terminal with the server running.
 
-- [Simulation tests](tests/game.test.js) compare different learned ambushes from the same spawn, test the Focus counter, route geometry, clocks, Rush, invalid links and 366 consecutive daily challenges starting December 22, 2026.
-- [Phone, jump and server tests](tests/updates.test.js) check attention estimates, switchable power, heat limits, chat commands and isolation of the training copy.
-- [Browser tests](tests/browser.js) drive visible controls, exercise real 3D rendering, a full data center shift, chat, wins, losses, replay, rematches, sharing, daily resets and touch. They never inject a trained model.
+```sh
+node --test tests/shift.test.js
+npm run test:browser
+npx playwright install webkit
+ENGINE=webkit npm run test:browser
+```
 
-## Build notes
+The [simulation suite](tests/shift.test.js) covers 366 daily runs, routing, deadline failures, feedback, phone time, cooling and Overtime. [Playwright](tests/browser.js) drives the public controls without injecting game state. Chrome needs an installed Google Chrome browser. Set `GAME_URL` to test another deployment and `SHOTS` to save captures. The main browser tests open the free chat tab without downloading its model. `npm test` also runs tests of the previous prototype.
 
-Built for [Larpathon](https://larpathon1.devpost.com/) on December 22, 2026. The [public repository](https://api.github.com/repos/Matei02355/the-owl-remembers) was created at 12:02:09 IST. Development used OpenAI Codex. The cover and the compatibility view’s distant skyline were made with OpenAI image generation. The animated characters, foreground city, effects and controls are drawn in code. The game synthesizes its own sounds with Web Audio.
+## Making the game
 
-Cinzel, Cormorant Garamond and Manrope are bundled with their [Open Font Licenses](docs/fonts). The demo uses real Chrome gameplay, an original instrumental score, game audio and locally synthesized Kokoro narration.
+Built during [Larpathon](https://larpathon1.devpost.com/) on December 22, 2026 with OpenAI Codex. The repository name comes from the earlier [rooftop prototype](https://matei02355.github.io/the-owl-remembers/owl.html). The same public link now opens the server hall. That earlier prototype used OpenAI image generation for its cover and skyline.
 
+The night shift uses original 3D geometry, procedural materials, reflections, canvas signage, SVG and Web Audio. [Three.js](docs/vendor/THREE-LICENSE.txt) is bundled locally with `npm run vendor`. [Anton](docs/type/Anton-OFL.txt) and [IBM Plex Mono](docs/type/Plex-OFL.txt) are self-hosted via Fontsource. The demo uses real Chrome gameplay with Playwright input, a custom synthesizer score and local Kokoro narration.
