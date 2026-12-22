@@ -20,9 +20,11 @@ On your next attempt, try **Quiet**. Personal pings are filtered for 18 seconds 
 | Action | Desktop | Touch |
 |---|---|---|
 | Move or run | WASD or up/down arrows, Shift to run | Left stick |
-| Turn | Drag the view or use left/right arrows | Swipe the room |
+| Look around | Click the hall or press M, then move your mouse. Drag or ← and → also work | Swipe the room |
+| Free the cursor | M or Escape | Automatic |
+| Dismiss a ping | X or click × | Tap × |
 | Toggle automatic steering | R then walk forward | Guide and push the stick up |
-| Use a station, catch the thief or send backup | E or click the prompt | Tap the prompt |
+| Use a station, catch the thief or send backup | E, click the prompt or left-click during mouse look | Tap the prompt |
 | Select RAM and install each machine | 1–6 then Space | Tap two sticks, then Install server |
 | Patch cables | 1–3 on the left, 4–6 on the right, or click | Tap matching letters |
 | Power switches | 1–4 or click | Tap to match the required kW |
@@ -35,6 +37,8 @@ On your next attempt, try **Quiet**. Personal pings are filtered for 18 seconds 
 | View or write comments | Speech bubble, type and press Enter | Bubble, type and tap send |
 | Switch apps | Choose Chat, Loops or Stack | Tap the same controls |
 | Put away, close or pause | Escape | Put away, close or pause button |
+
+The gold arrows lead to your station. Red arrows lead to the thief. Looking around at spawn leaves the countdown untouched. Mouse look uses pointer lock when available. If the browser blocks it, the camera follows the mouse within the hall window. Opening a station, the phone or the radio releases the cursor. Click the hall to resume.
 
 Loops plays 24 vertical videos with original synth music. Tap the speaker for sound. Like a comment, post your own or delete it. Usernames, classmates, counts and threads are part of the fiction. Saves, likes and comments stay in this run and disappear when you restart. There is no posting to a social network.
 

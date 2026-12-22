@@ -96,6 +96,19 @@ test('all storage aisles are walkable. The graph routes around the solid server 
   walk(ghost, 0.22, 0)
   assert.equal(ghost.x, 2.6)
 })
+test('turning at spawn is free and the arrow keys match the direction of travel', () => {
+  for (const spin of [-1, 1]) {
+    const g = new Shift(),
+      left = g.left
+    g.advance(0.45, { spin })
+    assert.equal(g.left, left)
+    assert.equal(g.started, false)
+    assert.equal(Math.sign(g.player.yaw), spin)
+    g.advance(0.1, { z: 1 })
+    assert.equal(Math.sign(g.player.x), spin)
+    assert.ok(g.left < left)
+  }
+})
 test('arriving at Uplink early cannot skip the shift', () => {
   const g = new Shift()
   moveTo(g, 3)

@@ -132,6 +132,15 @@ small {
   left: 50%;
   box-shadow: 0 0 4px #000;
 }
+.mouseLook #aim {
+  width: 0.36em;
+  height: 0.36em;
+  box-shadow:
+    0 0 0 0.23em #0003,
+    0 0 0 0.32em #fff9,
+    0 0 0.5em #000;
+  transform: translate(-50%, -50%);
+}
 #target {
   top: 0;
   left: 0;

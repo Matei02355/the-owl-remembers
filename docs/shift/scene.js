@@ -152,7 +152,8 @@ export function createScene(canvas) {
           const q = pathNow[idx++]
           q.visible = true
           q.position.set(from.x + (dx * j) / n, 0.049, from.z + (dz * j) / n)
-          q.rotation.y = Math.atan2(dx, dz) + Math.PI
+          // Both chevron meshes point along local +Z.
+          q.rotation.y = Math.atan2(dx, dz)
           q.scale.setScalar(1 + 0.26 * Math.sin(idx * 1.6 - t * 5))
         }
         from = to

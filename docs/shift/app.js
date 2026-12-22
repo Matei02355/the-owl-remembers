@@ -1,4 +1,5 @@
 import { attachReel, silenceClips } from './clips.js'
+import { mouseLook } from './look.js'
 import { createScene } from './scene.js'
 import { Shift, modeNames, datestr, jobs } from './shift.js'
 import { clamp, route, waypoint, stations } from './floor.js'
@@ -48,7 +49,6 @@ let game,
   free = false,
   keys = new Set(),
   stick = null,
-  look = null,
   joy = { x: 0, z: 0 },
   at = 0,
   lastFoot = 0,
@@ -71,9 +71,32 @@ const renderTo = (node, html) => {
   node.innerHTML = html
   node.hidden = !html
 }
+function lookHint(enabled, bounded = false) {
+  hud.classList.toggle('mouseLook', enabled)
+  const hint = enabled
+    ? bounded
+      ? 'M stops mouse look'
+      : 'M or Esc releases mouse · Click to use'
+    : 'Click or M to look'
+  text(el.walk, touch() ? 'Swipe to look' : 'WASD move  ·  Shift run  ·  ' + hint)
+}
+const mouse = mouseLook(canvas, {
+  canLook: () => game && !game.done && !paused && !game.chat && !game.phone && game.panel < 0,
+  turn(x, y, sensitivity) {
+    steering = false
+    lookAt = null
+    const p = game.player
+    p.yaw += x * sensitivity
+    p.pitch = clamp(p.pitch - y * sensitivity * 0.76, -1.2, 1.2)
+  },
+  use() {
+    if (game.canCatch || game.nearby >= 0) act('use')
+  },
+  changed: lookHint,
+})
 function clearInput() {
   keys.clear()
-  look = null
+  mouse.cancelDrag()
   stick = null
   joy = { x: 0, z: 0 }
   el.stick.firstElementChild.style.transform = ''
@@ -102,6 +125,7 @@ function signal(key, message) {
     hud.classList.add(key === 'wrong' ? 'fault' : 'succeed')
   }
   if (key === 'dispatch' || key === 'tempt') clearInput()
+  if (key === 'open' || key === 'tempt') mouse.release()
   // The next animation frame can be suspended immediately by pause.
   if (key === 'close' && !game.phone && phoneHash) {
     removeClip()
@@ -116,6 +140,7 @@ function removeClip() {
   reelPlayer = resumeClip = null
 }
 function sheet(id, html = '') {
+  mouse.release()
   if (id && !paused) resumeClip = reelPlayer?.pause()
   if (!id && paused && resumeClip) {
     resumeClip()
@@ -153,7 +178,7 @@ function start(mode) {
   el.eyebrow.textContent = modeNames[mode] + '   /   ' + (game.daily ? game.day : 'FINALS WEEK')
   steering = false
   steered = -1
-  text(el.walk, touch() ? 'Swipe to look' : 'WASD move  ·  Drag to look  ·  Shift run')
+  lookHint(false)
   at = performance.now()
   ambience(0.6)
 }
@@ -196,6 +221,7 @@ function drawRadio() {
   )
 }
 function radio(open, tab = false) {
+  if (open) mouse.release()
   clearInput()
   free = tab
   game.chat = open
@@ -413,6 +439,7 @@ el.phone.addEventListener('pointerup', (e) => {
 })
 el.phone.addEventListener('lostpointercapture', releaseSwipe)
 function escapeKey() {
+  if (mouse.active() && !paused && !game?.phone && !game?.chat && game?.panel < 0) return mouse.release()
   if (paused === 'report') return menu()
   if (paused === 'guide') return act('back')
   if (paused) return sheet('')
@@ -461,6 +488,15 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault()
       act('more')
     }
+    return
+  }
+  if (k === 'KeyM' && game.panel < 0) {
+    e.preventDefault()
+    mouse.toggle()
+    return
+  }
+  if (k === 'KeyX' && game.alert) {
+    act('ignore')
     return
   }
   if (k === 'KeyF') {
@@ -517,23 +553,6 @@ el.stick.onlostpointercapture = () => {
   joy = { x: 0, z: 0 }
   el.stick.firstElementChild.style.transform = ''
 }
-canvas.onpointerdown = (e) => {
-  if (!game || paused || game.phone || game.chat || game.panel >= 0) return
-  lookAt = null
-  steering = false
-  look = { id: e.pointerId, x: e.clientX, y: e.clientY }
-  canvas.setPointerCapture(e.pointerId)
-}
-canvas.onpointermove = (e) => {
-  if (!look || look.id !== e.pointerId || !game) return
-  const p = game.player,
-    fx = touch() ? 0.009 : 0.0051
-  p.yaw += (e.clientX - look.x) * fx
-  p.pitch = clamp(p.pitch - (e.clientY - look.y) * fx * 0.68, -0.95, 0.99)
-  look.x = e.clientX
-  look.y = e.clientY
-}
-canvas.onlostpointercapture = () => (look = null)
 function draw(g, mark) {
   const id = g.serial
   const active = g.panel >= 0 || g.chat || g.phone
@@ -754,12 +773,12 @@ function loop(now) {
     if (g.serial !== steered || g.started) face()
   }
   let aligning = false
-  if (lookAt !== null) {
+  if (lookAt !== null && !g.phone && !g.chat && g.panel < 0) {
     const diff = Math.atan2(Math.sin(lookAt - p.yaw), Math.cos(lookAt - p.yaw))
     aligning = steering && Math.abs(diff) > 0.37
     p.yaw += diff * (1 - Math.exp(-16 * dt))
     p.pitch *= 0.78
-    if (Math.abs(diff) < 0.007) {
+    if (Math.abs(diff) < 0.007 && Math.abs(p.pitch) < 0.006) {
       p.yaw = lookAt
       lookAt = null
     }

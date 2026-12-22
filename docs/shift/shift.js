@@ -565,7 +565,11 @@ export class Shift {
   advance(dt, input = {}) {
     if (this.done || this.free) return
     if (!this.started) {
-      if (!input.x && !input.z && !this.task && !this.chat && !input.start) return
+      if (!input.x && !input.z && !this.task && !this.chat && !input.start) {
+        // Looking around at spawn doesn't start the countdown.
+        this.player.yaw += (input.spin || 0) * 2.21 * dt
+        return
+      }
       this.started = true
     }
     // The radio slows the simulation for typing. Personal apps run in real time.

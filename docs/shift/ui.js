@@ -13,7 +13,7 @@ export const screen = `
 <div id="assign"><span id="eyebrow"></span><h2 id="goal"></h2><section id="checklist"></section></div>
 <div id="meters"><div><small>Core</small><strong id="degrees"></strong><i><em></em></i></div><div><small>Battery</small><strong id="cell"></strong><i><em></em></i></div><div class="count"><small id="remaining">Lab due</small><strong id="time"></strong></div></div>
 <div id="aim"></div><div id="target"></div><div id="callout"></div>
-<div id="controls"><div id="stick"><i></i></div><div id="walk"><kbd>WASD</kbd> Move <span>·</span> Drag to look <span>·</span> Shift to run</div>
+<div id="controls"><div id="stick"><i></i></div><div id="walk"></div>
 <button data-action="pocket" id="pocket" aria-label="Open phone"><kbd>P</kbd><b>Phone</b></button>
 <button data-action="assist" id="assist"><kbd>R</kbd><b>Guide</b></button>
 <button data-action="quiet" id="quiet"><kbd>Q</kbd><b>Quiet</b></button>
@@ -287,10 +287,10 @@ export function pauseScreen() {
 export function guide() {
   return `<div class="sheet guide">${close('back')}<span class="eyebrow">HALL 07 / OPERATOR 01</span><h2>Field manual</h2>
  <p><b>Finals week.</b> Your team’s capstone is stuck in Lab 07. Fix Network, Power and Cooling in any order before the battery dies or the core overheats.</p>
- <p><b>Walk</b> with WASD. Drag to look or turn with the arrow keys. Hold Shift to run. R toggles automatic steering while you walk forward. Use E near a station. On touch, steer with the stick, swipe to look, and tap the station prompt.</p>
+ <p><b>WASD</b> moves. Shift runs. Click the hall or press M for mouse look. M or Esc frees the cursor. You can also drag or turn with ← →. R toggles steering. Press E to interact. On touch, move with the stick, swipe to look and tap a prompt.</p>
  <p><b>Catch the RAM thief.</b> After two repairs follow the red arrows. Sprint past his dodge. Face him up close and press E. If he steals RAM, cut him off at a turn. At 04, pick two sticks for each server’s exact GB total. Press Space to install each machine, then E to submit.</p>
  <p><b>T · Bit.</b> Bit learns how long repairs take you and compares routes. Dispatch it for one job. Try “fix power”. Free chat is an optional language model. The 5T computer is fictional.</p>
- <p><b>Q · Quiet.</b> Mute distractions for 18s. × dismisses a ping. Some open Loops or Stack automatically. Close with Esc within 3s before interacting to keep your bonus. F checks pings. P opens Loops. Swipe, scroll or use ↑ ↓. Double tap to like. Comments last one run.</p>
+ <p><b>Q · Quiet.</b> Mute distractions for 18s. X or × dismisses a ping. Some open Loops or Stack automatically. Close with Esc within 3s before interacting to keep your bonus. F checks pings. P opens Loops. Swipe, scroll or use ↑ ↓. Double tap to like. Comments last one run.</p>
  <p><b>Daily run</b> changes the setup at midnight UTC. <b>Overtime</b> keeps the clock running across backups until you lose a system.</p>
  ${btn('back', 'Got it', 'class="primary"')}</div>`
 }
