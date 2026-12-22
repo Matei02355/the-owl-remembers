@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090e22">
+  <meta name="description" content="A rooftop heist for one fox. Mute notifications, steal a moon shard and escape an owl that learns your routes.">
+  <title>The Owl Remembers</title>
+  <link rel="icon" href="art/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="art/moonrise.webp" as="image">
+  <link rel="preload" href="fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="panels.css">
+  <script type="module" src="game/main.js"></script>
+</head>
+<body>
+  <main>
+    <section id="cover" aria-label="Main menu">
+      <div class="art"></div>
+      <canvas id="wind" aria-hidden="true"></canvas>
+      <div id="title">
+        <div class="ornament" aria-hidden="true"><i></i><svg viewBox="0 0 64 48"><path d="M37 3a20 20 0 1 0 14 29A18 18 0 0 1 37 3"/><path d="M44 5Q44.5 15 51 15Q44.5 16 44 24Q43 16 37 15Q43 15 44 5M55 16Q55 21 59 21Q55 22 55 27Q54 22 51 21Q54 21 55 16"/></svg><i></i></div>
+        <h1>The Owl<br><span>Remembers</span></h1>
+        <p class="tagline">One task. A city of distractions.</p>
+        <div class="actions">
+          <button data-go="story" class="carved primary"><b data-icon="play"></b><span id="storyLabel">Play story</span></button>
+          <button data-go="rush" class="carved"><b data-icon="rush"></b>Midnight Rush</button>
+          <button data-go="daily" class="carved"><b data-icon="calendar"></b>Daily Challenge</button>
+        </div>
+        <nav>
+          <button data-go="help"><b data-icon="book"></b>How to play</button>
+          <button data-go="map"><b data-icon="map"></b>Districts</button>
+          <button data-go="memory"><b data-icon="feather"></b>Owl memory</button>
+        </nav>
+      </div>
+      <div class="tools">
+        <button data-go="sound" class="round" aria-label="Mute sounds"></button>
+        <button data-go="fullscreen" class="round" aria-label="Full screen"><b data-icon="expand"></b></button>
+      </div>
+      <noscript>Turn on JavaScript to play this game.</noscript>
+    </section>
+    <section id="play" hidden aria-label="Game">
+      <header>
+        <div class="location">
+          <button class="round" data-go="pause" aria-label="Pause"><b data-icon="pause"></b></button>
+          <div><small id="mode"></small><strong id="district"></strong></div>
+        </div>
+        <div class="objective"><small id="goal"></small><div><b data-icon="timer"></b><strong id="seconds"></strong><span class="meter"><i></i></span></div></div>
+        <div class="loot">
+          <div><small id="scoreLabel">Satchel</small><strong><b data-icon="star"></b><span id="score"></span></strong></div>
+          <button data-go="sound" class="round" aria-label="Mute sounds"></button>
+          <button data-go="help" class="round" aria-label="How to play"><b data-icon="help"></b></button>
+        </div>
+      </header>
+      <div id="view"><canvas id="world" width="1800" height="810" aria-label="The fox starts at home on the left. Cross any bridge to the shard at right, then return."></canvas></div>
+      <footer>
+        <div class="prediction"><b data-icon="owl"></b><div><small>Owl prediction</small><strong id="forecast"></strong></div></div>
+        <div id="hint"></div>
+        <div class="touch"><div id="pad" aria-label="Movement joystick"><i></i></div></div>
+        <button id="focus" data-go="focus"><b data-icon="focus"></b><span><strong id="focusState">Focus</strong><small>Mute &amp; hide</small></span><kbd>Space</kbd></button>
+      </footer>
+      <div id="film" hidden><div id="track"><i></i></div><b id="comment"></b><button data-go="finishReplay" class="soft">End replay</button></div>
+    </section>
+    <div id="notice" role="status" hidden></div>
+    <dialog aria-labelledby="heading"><article></article></dialog>
+  </main>
+</body>
+</html>
