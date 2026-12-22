@@ -122,7 +122,7 @@ export function phone(g) {
   let body = ''
   if (a.screen === 'game') {
     const n = a.blocks.length - 1
-    body = `<div class="stack"><b>${n} floors</b><small>Beat Mara · 5</small>
+    body = `<div class="stack"><b>${n} ${n === 1 ? 'floor' : 'floors'}</b><small>Beat Mara · 5</small>
    ${a.blocks
      .slice(-9)
      .map((b, i) => '<i style="left:' + b.x + '%;width:' + b.w + '%;bottom:' + i * 6 + '%"></i>')
@@ -200,13 +200,13 @@ export function report(g, record) {
       sources[k] +
       '</b> next ' +
       ['in the aisle', 'at a repair', 'on the last leg'][last.ctx] +
-      '. Estimated chance you’ll open it: ' +
+      '. It estimates a ' +
       Math.round(rate[k] * 100) +
-      '%.'
+      '% chance you’ll open it.'
     : 'No personal alerts reached you.'
-  return `<div class="sheet"><span class="eyebrow">${modeNames[g.mode]} / ${g.daily ? g.day : 'HALL 07'} &nbsp; · &nbsp; ${win ? 'ARCHIVED' : 'OFFLINE'}</span><h2>${g.endless ? g.round + ' backups sent' : msg[g.done]}</h2>
+  return `<div class="sheet"><span class="eyebrow">${modeNames[g.mode]} / ${g.daily ? g.day : 'HALL 07'} &nbsp; · &nbsp; ${win ? 'ARCHIVED' : 'OFFLINE'}</span><h2>${g.endless ? g.round + (g.round === 1 ? ' backup sent' : ' backups sent') : msg[g.done]}</h2>
   <div class="stats"><div><small>Score</small><b>${pts}</b></div><div><small>Phone time</small><b>${g.lost.toFixed(1)}s</b></div><div><small>Filtered</small><b>${g.blocked}</b></div></div>
-  <p>${win ? (g.opened === 0 ? 'Phone stayed closed. +250 quiet bonus.' : 'You checked ' + g.opened + ' alerts. A quiet shift earns 250 extra points.') : { power: 'Fix Power earlier, or ask Bit to do it with T.', heat: 'Try Cooling first. Open Ops alerts for spare coolant.', time: 'Send Bit to a station and use Q to filter personal alerts.' }[g.done]}</p>
+  <p>${win ? (g.opened === 0 ? 'Phone stayed closed. +250 quiet bonus.' : (g.opened === 1 ? 'You checked one alert.' : 'You checked ' + g.opened + ' alerts.') + ' A quiet shift earns 250 extra points.') : { power: 'Fix Power earlier, or ask Bit to do it with T.', heat: 'Try Cooling first. Open Ops alerts for spare coolant.', time: 'Send Bit to a station and use Q to filter personal alerts.' }[g.done]}</p>
   <div class="learnt"><small>Bit’s repair time estimates</small><div>${learning}</div></div><p class="insight">${insight}</p><small>PERSONAL BEST &nbsp; ${record} &nbsp; / &nbsp; ERRORS &nbsp; ${g.mistakes}</small>
   <div class="actions">${btn('retry', 'Run again &nbsp; ↵', 'class="primary"')}${btn('menu', 'Main menu')}</div></div>`
 }
