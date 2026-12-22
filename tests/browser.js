@@ -56,8 +56,17 @@ const go = async (name, hunt = false) => {
       await page.keyboard.up('Shift')
       continue
     }
-    if (hunt ? await $('.catch').isVisible() : await $('.use').filter({ hasText: name }).isVisible()) {
-      if (!hunt) await page.waitForTimeout(165)
+    if (hunt) {
+      // The thief can leave reach between frames. Tag as soon as the
+      // correct prompt appears, then let the caller check the outcome.
+      if (await $('.catch').filter({ hasText: name }).isVisible()) {
+        await press('e')
+        await page.keyboard.up('w')
+        await page.keyboard.up('Shift')
+        return
+      }
+    } else if (await $('.use').filter({ hasText: name }).isVisible()) {
+      await page.waitForTimeout(165)
       await page.keyboard.up('w')
       await page.keyboard.up('Shift')
       if (await putAway()) continue
@@ -229,11 +238,18 @@ try {
   }
   // A juke may take him out of range between the prompt and the keypress.
   for (let tries = 0; tries < 10; tries++) {
-    await go('thief', true)
-    if (process.env.RECOVERY) await until('.catch', 'Recover')
-    await press('e')
-    await page.waitForTimeout(115)
-    if ((await $('#goal').textContent()).includes('Install servers')) break
+    await go(process.env.RECOVERY ? 'Recover RAM' : /Catch thief|Recover RAM/, true)
+    const installed = $('#goal').filter({ hasText: 'Install servers' })
+    if (
+      await installed.waitFor({ timeout: 350 }).then(
+        () => true,
+        (err) => {
+          if (err.name !== 'TimeoutError') throw err
+          return false
+        },
+      )
+    )
+      break
   }
   await until('#goal', 'Install servers')
   await shot('catch')
