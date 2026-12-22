@@ -298,10 +298,11 @@ try {
   await $('.watt strong').nth(1).waitFor()
   const kw = Number(await $('.watt strong').last().textContent())
   assert.equal(kw, (400 * amps) / 1000)
-  for (const sw of await $('.fuses button').all()) {
-    if (!(await $('.fuses').count())) break
-    const w = parseInt(await sw.locator('span').textContent())
-    if ((kw / 10) & (w / 10)) await sw.click()
+  // Read all labels before the last correct switch closes the panel.
+  const loads = await $('.fuses button span').allTextContents()
+  assert.equal(loads.length, 4)
+  for (const [i, label] of loads.entries()) {
+    if ((kw / 10) & (parseInt(label) / 10)) await $('.fuses button').nth(i).click()
   }
   await $('#tablet').waitFor({ state: 'hidden' })
   await until('#checklist', '✓ Power')
