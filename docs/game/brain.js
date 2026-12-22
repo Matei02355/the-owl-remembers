@@ -1,3 +1,4 @@
+import { validHabits } from './distractions.js'
 // Incremental multiclass logistic regression. Freeze features before each
 // decision, then learn once, only when the actual crossing is observed.
 export const routes = ['North', 'Center', 'South']
@@ -60,11 +61,13 @@ export class Memory {
   }
 }
 
-export function pack(owl, district, seed) {
+export function pack(owl, district, seed, habits) {
   // Binary, versioned and fixed length. Preserve all model weights at full precision.
-  const bytes = new Uint8Array(14 + 3 * width * 8),
+  const include = validHabits(habits)
+  const bytes = new Uint8Array(14 + 3 * width * 8 + (include ? 12 : 0)),
     view = new DataView(bytes.buffer)
-  bytes[0] = 1
+  bytes[0] = include ? 2 : 1
+  if (include) habits.forEach((v, i) => view.setUint16(302 + i * 2, v))
   bytes[1] = district
   view.setUint32(2, seed)
   view.setUint32(6, owl.seen)
@@ -80,12 +83,16 @@ export function pack(owl, district, seed) {
 }
 
 export function unpack(hash) {
-  if (!/^#owl=[A-Za-z0-9_-]{403}$/.test(hash)) return null
+  if (!/^#owl=[A-Za-z0-9_-]{403}(?:[A-Za-z0-9_-]{16})?$/.test(hash)) return null
   try {
     const bytes = Uint8Array.from(atob(hash.slice(5).replaceAll('-', '+').replaceAll('_', '/')), (c) =>
       c.charCodeAt(0)
     )
-    if (bytes.length !== 302 || bytes[0] !== 1 || bytes[1] > 2) return null
+    if (
+      bytes[1] > 2 ||
+      !((bytes[0] === 1 && bytes.length === 302) || (bytes[0] === 2 && bytes.length === 314))
+    )
+      return null
     const v = new DataView(bytes.buffer)
     const saved = {
       seen: v.getUint32(6),
@@ -93,7 +100,12 @@ export function unpack(hash) {
       w: Array.from({ length: 3 * width }, (_, i) => v.getFloat64(14 + i * 8)),
     }
     if (!valid(saved)) return null
-    return { district: bytes[1], seed: v.getUint32(2), saved }
+    const info = { district: bytes[1], seed: v.getUint32(2), saved }
+    if (bytes[0] === 2) {
+      info.savedHabits = Array.from({ length: 6 }, (_, i) => v.getUint16(302 + 2 * i))
+      if (!validHabits(info.savedHabits)) return null
+    }
+    return info
   } catch {
     return null
   }

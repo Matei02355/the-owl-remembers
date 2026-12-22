@@ -1,3 +1,4 @@
+import { Habits, interruptions, silence } from './distractions.js'
 import { Memory, routes } from './brain.js'
 import { home, vault, lanes, districts, createMap, dist, limit, laneAt, movePlayer } from './world.js'
 
@@ -20,13 +21,28 @@ export function inBeam(o, p) {
 }
 
 export class Heist {
-  constructor({ district = 0, mode = 'story', memory = new Memory(), seed = 0, signal = () => {} } = {}) {
+  constructor({
+    district = 0,
+    mode = 'story',
+    memory = new Memory(),
+    habits = new Habits(),
+    seed = 0,
+    signal = () => {},
+  } = {}) {
     this.district = district
     this.mode = mode
     this.rush = mode === 'rush'
     this.seed = seed
     this.brain = memory
     this.signal = signal
+    this.habits = habits
+    this.sent = 0
+    this.nextPing = 0.62
+    this.lost = 0
+    this.ignored = 0
+    this.phone = null
+    this.alert = null
+    this.screenTime = 0
     this.map = createMap(district, seed, mode)
     this.t = 0
     this.total = this.rush ? 60 : districts[district].time
@@ -49,7 +65,11 @@ export class Heist {
   }
 
   resetLeg() {
-    this.fox = { ...home, face: 1, step: 0, moving: false, hidden: false }
+    if (this.phone) {
+      this.phone = null
+      this.nextPing = this.t + 2
+    }
+    this.fox = { ...home, face: 1, yaw: -0.28, step: 0, moving: false, hidden: false, lift: 0, air: 0 }
     const low = this.mode === 'daily' && this.seed & 1
     this.perch = low ? 2 : 0
     this.owl = { x: 633, y: lanes[this.perch], angle: Math.PI, target: -1, noise: null, watch: 0 }
@@ -57,6 +77,7 @@ export class Heist {
     this.stars = 0
     this.bag = 0
     this.opened = 0
+    this.jumpWait = 0
     this.veil = 0
     this.cooldown = 0
     this.danger = 0
@@ -89,6 +110,13 @@ export class Heist {
     this.plan.crossedAt = this.t
     this.choices.push(this.plan)
     this.brain.observe(this.plan, lane)
+    this.plan.updated = this.brain.predict({
+      back: this.back,
+      district: this.district,
+      last: this.last,
+      noisy: this.plan.input[9] !== 0,
+      rush: this.rush,
+    }).probs[lane]
     this.last = lane
     this.owl.watch = this.t + 2.35
     this.signal('learn')
@@ -105,18 +133,6 @@ export class Heist {
       const points = this.rush ? 15 * this.stars : 25
       this.bag += points
       this.emit('star', '+' + points, amber, item.x, item.y)
-    } else if (this.veil > 0) {
-      this.mutes++
-      this.left += 2
-      this.emit('mute', 'Muted  +2s', teal, item.x, item.y)
-    } else {
-      this.pings++
-      this.opened++
-      this.bag += 50
-      this.left = Math.max(0, this.left - 5)
-      this.wasPing = true
-      this.owl.noise = { x: item.x, y: item.y, until: this.t + 1.6 }
-      this.emit('ping', item.label + '   +50  −5s', red, item.x, item.y)
     }
   }
 
@@ -186,6 +202,9 @@ export class Heist {
       x: p.x,
       y: p.y,
       face: p.face,
+      yaw: p.yaw,
+      lift: p.lift,
+      air: p.air,
       ox: o.x,
       oy: o.y,
       angle: o.angle,
@@ -193,6 +212,9 @@ export class Heist {
       moving: p.moving,
       hidden: p.hidden,
       danger: this.danger,
+      opened: this.phone?.type,
+      preview: this.alert?.type,
+      lost: this.lost,
       noise: !!o.noise,
       watch: !o.watch || this.t < o.watch,
       left: this.left,
@@ -211,14 +233,14 @@ export class Heist {
   step(dt, input) {
     if (this.state === 'end') return
     if (this.state === 'ready') {
-      if (!input.x && !input.y && !input.focus) return
+      if (!input.x && !input.y && !input.focus && !input.jump) return
       this.state = 'live'
     }
     const count = Math.ceil(dt * 100)
     for (let i = 0; i < count && this.state === 'live'; i++) this.advance(dt / count, input)
   }
 
-  advance(dt, { x = 0, y = 0, focus = false }) {
+  advance(dt, { x = 0, y = 0, focus = false, jump = false }) {
     this.t += dt
     this.left = Math.max(0, this.left - dt)
     this.events = this.events.filter((e) => this.t - e.time < 1.12)
@@ -232,13 +254,29 @@ export class Heist {
       this.veil = VEIL
       this.cooldown = COOLDOWN
       this.danger = 0
-      this.emit('focus', 'Focus', teal)
+      if (this.phone || this.alert) silence(this)
+      else this.emit('focus', 'Focus', teal)
+    }
+    interruptions(this)
+    if (this.phone) {
+      this.screenTime += dt
+      x = 0
+      y = 0
+      jump = false
     }
     const p = this.fox,
       mag = Math.max(1, Math.hypot(x, y))
     const step = (dt * speed * (this.veil > 0 ? 1.37 : 1)) / mag
+    this.jumpWait = Math.max(0, this.jumpWait - dt)
+    if (jump && !this.jumpWait) {
+      p.air = 0.82
+      this.jumpWait = 1.65
+      this.signal('jump')
+    }
+    p.air = Math.max(0, p.air - dt)
+    p.lift = (206 * p.air * (0.82 - p.air)) / (0.82 * 0.82)
     let drift = 0
-    if (this.district === 2 && !this.veil && p.x > 442 && p.x < 758) {
+    if (this.district === 2 && !this.veil && !p.lift && p.x > 442 && p.x < 758) {
       if (Math.abs(p.y - 159) < 31) drift = 74
       if (Math.abs(p.y - 531) < 31) drift = -74
     }
@@ -246,20 +284,21 @@ export class Heist {
       py = p.y
     movePlayer(this, x * step + drift * dt, y * step)
     if (x) p.face = Math.sign(x)
+    if (x || y) p.yaw = -Math.atan2(y, x)
     const traveled = Math.hypot(p.x - px, p.y - py)
     p.moving = traveled > 0
     p.step += traveled * 0.12
     p.hidden = this.map.shadows.some((s) => dist(s, p) < 28)
     if (this.plan.actual === null && (this.back ? p.x < 802 : p.x > 398)) this.choose()
     for (const obj of this.map.items) {
-      if (!obj.gone && dist(obj, p) < (obj.kind === 'ping' ? 27 : 24)) this.pickup(obj)
+      if (!obj.gone && dist(obj, p) < 24) this.pickup(obj)
     }
     if (this.left <= 0) {
       this.finish('time')
       return
     }
     this.flight(dt)
-    const seen = !p.hidden && this.veil <= 0 && inBeam(this.owl, p)
+    const seen = p.lift < 31 && !p.hidden && this.veil <= 0 && inBeam(this.owl, p)
     if (seen && this.danger === 0) this.signal('warn')
     this.danger = limit(this.danger + dt * (seen ? 1 / 0.52 : -2.7), 0, 1)
     if (this.danger >= 1) {

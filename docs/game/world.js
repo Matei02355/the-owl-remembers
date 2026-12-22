@@ -42,6 +42,13 @@ export const districts = [
 ]
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 export const limit = (v, min, max) => Math.max(min, Math.min(v, max))
+// The north roofs rise above the middle lane. Broad stairs in each
+// cross street lead back down. Bridge centers also arch above their abutments.
+export function elevation(x, z) {
+  const high = limit((302 - z) / 94, 0, 1)
+  const low = limit((z - 389) / 92, 0, 1)
+  return high * 62 - low * 40 + 17 * Math.sin(Math.PI * limit((x - 433) / 335, 0, 1))
+}
 export const laneAt = (y) => (y < 251 ? 0 : y > 438 ? 2 : 1)
 
 export function createMap(district, seed, mode) {
@@ -115,49 +122,7 @@ export function createMap(district, seed, mode) {
       [842, 345],
     ],
   ][district]
-  const spots = [
-    [393, 345],
-    [696, 159],
-    [498, 531],
-    [926, 423],
-    [274, 248],
-    [692, 345],
-    [510, 159],
-    [696, 531],
-  ]
-  // Rotate pickup placement without breaking routes.
-  const shift = mode === 'daily' || mode === 'rush' ? Math.floor(rng() * spots.length) : 0
-  const pings = Array.from({ length: district + 3 }, (_, i) => {
-    const spot = (i + shift) % spots.length,
-      [x, y] = spots[spot]
-    return {
-      x,
-      y,
-      id: i,
-      kind: 'ping',
-      snippet: [
-        'You in?',
-        'See who liked it',
-        'Just 10 seconds',
-        'Read it now?',
-        'They tagged you',
-        'Tap to see',
-        'Check your inbox',
-        'Watch now?',
-      ][spot],
-      label: [
-        'Group chat',
-        'New like',
-        'One more clip',
-        'New reply',
-        'Mention',
-        'New post',
-        'Inbox',
-        'New video',
-      ][spot],
-    }
-  })
-  const items = stars.map(([x, y], id) => ({ x, y, id, kind: 'star' })).concat(pings)
+  const items = stars.map(([x, y], id) => ({ x, y, id, kind: 'star' }))
   // Today's key replaces a star at an entrance to the north or south bridge.
   const keyIndex = mode === 'daily' ? [0, 2, 5, 7][Math.floor(rng() * 4)] : -1
   if (keyIndex >= 0) items[keyIndex].kind = 'key'
@@ -187,6 +152,7 @@ export function movePlayer(g, dx, dy) {
     if (!onRoof(map.rects, x, y)) return false
     return !map.gates.some(
       (gate, i) =>
+        (p.lift || 0) < 26 &&
         gateClosed(i, g.t) &&
         Math.abs(y - gate.y) < 53 &&
         Math.abs(x - gate.x) < 18 &&

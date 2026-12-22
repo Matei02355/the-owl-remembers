@@ -1,6 +1,8 @@
 import { districts } from './world.js'
 import { routes, dayKey } from './brain.js'
 import { modes } from './sim.js'
+import { sources } from './distractions.js'
+import { percent } from './operator.js'
 import { icon } from './icons.js'
 
 const btn = (action, name, svg, style = 'soft') =>
@@ -28,18 +30,19 @@ export function guide(touch) {
     ) +
     list(
       'ping',
-      'Pings are tempting.',
-      'Each one gives 50 points but steals 5 seconds and draws the owl. Gold stars are safe. Finish without opening a ping for a 60-point bonus.'
+      'Your phone lights up.',
+      'Open a preview for 50 points and lose 5s. The owl hears you stop. Each extra reply or clip costs 2s. ' +
+        (touch ? 'Tap Put phone away to move again.' : 'E checks your phone. Q puts it away.')
     ) +
     list(
       'focus',
       'Mute the noise.',
-      'Focus hides and speeds you up for 1.6s. Touch a ping while focused to gain 2s instead. Recharge takes 4.8s from activation.'
+      'Use Focus during a notification to silence it for +2s. You move faster and disappear for 1.6s. Jump over light or gates with Shift or the Jump button.'
     ) +
     list(
       'owl',
       'Break the habit.',
-      'The owl learns which bridges you take. Escape its light within half a second. Hide on crescent tiles or take another bridge.'
+      'The AI learns your bridges and which notifications you check. Change routes. Drag the city to orbit, scroll to zoom, or use the camera button for an overview.'
     ) +
     primary('close', 'Got it', 'check')
   )
@@ -114,7 +117,7 @@ function chart(memory, district) {
     '</div>'
   )
 }
-export function journal(save, memory, district) {
+export function journal(save, memory, district, habits) {
   return (
     close +
     head('Your clockwork rival', 'Owl memory') +
@@ -123,12 +126,16 @@ export function journal(save, memory, district) {
     districts[district].name +
     '</strong></p>' +
     chart(memory, district) +
-    '<p>Your owl learns on this device during Story and Rush. Below 49% it patrols. Send a snapshot to let a friend face it in Story.</p>' +
+    '<div class="habits"><small>AI · chance you’ll open a notification</small><span>' +
+    sources.map((s, i) => s + ' <b>' + percent(habits.odds[i]) + '</b>').join(' &nbsp; ') +
+    '</span></div>' +
+    '<p>Story and Rush train this owl. It guards a bridge at 49% confidence and leads with the notification you’re most likely to check.</p>' +
     '<p class="fine">Rush best ' +
     save.rush +
     ' &ensp;•&ensp; Daily best ' +
     (save.day === dayKey() ? save.daily : 0) +
     ' &ensp;•&ensp; Resets at 00:00 UTC</p>' +
+    btn('lab', 'Chat with the owl · 5T data center', 'server') +
     row(shareBtn(), btn('reset', 'Forget routes'))
   )
 }
@@ -158,6 +165,7 @@ export function pausePanel(g) {
     '</p>' +
     primary('resume', 'Resume', 'play') +
     row(btn('retry', 'Restart', 'replay'), btn('help', 'How to play', 'book')) +
+    btn('lab', 'Ask the owl', 'owl') +
     row(btn('sound', 'Sound', 'speaker'), exit())
   )
 }
@@ -167,7 +175,7 @@ function learned(g) {
   if (g.mode === 'rush')
     return 'Each star in a haul is worth more. A capture costs 3 seconds and the contents of your satchel.'
   if (g.reason === 'time')
-    return 'Every open ping costs 5 seconds. Use Focus just before a red bubble to turn it into extra time.'
+    return 'Each open notification costs 5 seconds. Use Focus while a preview is visible to silence it and get 2 seconds back.'
   const line =
     first.lane < 0
       ? 'The owl patrolled.'
@@ -232,23 +240,35 @@ export function results(g, record, save) {
     ) +
     (story && g.won ? badges(g.badges, true) : '') +
     (g.bonus && !g.rush ? '<strong class="quiet-bonus">Quiet delivery &nbsp; +60</strong>' : '') +
+    '<div class="attention">' +
+    (g.lost
+      ? 'Phone cost · −' + g.lost + 's'
+      : g.mutes
+        ? 'Silenced · +' + 2 * g.mutes + 's'
+        : 'Phone stayed closed') +
+    ' &nbsp; · &nbsp; ' +
+    g.ignored +
+    ' ignored</div>' +
     '<p>' +
     (complete && g.won ? 'Three shards light the desk. Your work is done. ' : '') +
     learned(g) +
     '</p>' +
+    (story && g.pings
+      ? '<small class="nextBait">Next AI bait · ' + sources[g.habits.best] + '</small>'
+      : '') +
     action +
     row(
       ...(story && g.won && g.district < 2 ? [btn('retry', 'Rematch', 'replay')] : []),
       btn('replay', 'Watch replay', 'play')
     ) +
-    row(exit(), btn('share', 'Share owl', 'share', 'link'))
+    row(exit(), btn('lab', 'Ask the owl', 'owl', 'link'), btn('share', 'Share owl', 'share', 'link'))
   )
 }
 export function sharePanel(url) {
   return (
     close +
     head('Challenge link', 'Send your owl') +
-    '<p>Share this link to challenge a friend to a Story heist. It carries the owl’s route weights and counts, never your replay.</p>' +
+    '<p>Share this link to challenge a friend to a Story heist. It carries the owl’s route weights and notification counts. Your replay and chat stay private.</p>' +
     '<input aria-label="Challenge URL" readonly value="' +
     url +
     '">' +

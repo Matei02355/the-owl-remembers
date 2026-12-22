@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Memory, pack, unpack, dayKey, daily } from '../docs/game/brain.js'
+import { Habits, phoneAction } from '../docs/game/distractions.js'
 import { Heist, inBeam } from '../docs/game/sim.js'
 import { gateClosed, createMap, onRoof } from '../docs/game/world.js'
 
@@ -41,14 +42,14 @@ const northern = detour.map(([k, ...rest]) => [k === 'u' ? 'd' : k === 'd' ? 'u'
 
 test('a fresh player can deliver, or stop to check a ping and get caught', () => {
   const win = travel(new Heist(), direct),
-    loss = travel(new Heist(), [
-      ['r', 1.8],
-      ['s', 1],
-    ])
+    loss = travel(new Heist(), [['r', 1.8]])
+  phoneAction(loss, 'openPhone')
+  travel(loss, [['s', 1]])
   assert.equal(win.reason, 'home')
   assert.equal(win.brain.seen, 2)
-  assert.equal(win.pings, 1)
-  assert.equal(win.bank, 100 + 25 + 50 + 5 * Math.ceil(win.left))
+  assert.equal(win.pings, 0)
+  assert.equal(win.ignored, 2)
+  assert.equal(win.bank, 100 + 25 + 60 + 5 * Math.ceil(win.left))
   assert.equal(loss.reason, 'caught')
   assert.equal(loss.bank, 0)
   assert.equal(loss.pings, 1)
@@ -66,7 +67,7 @@ test('the same run trains a real ambush, which can be countered with Focus', () 
   assert.equal(b.reason, 'caught')
   assert.equal(c.reason, 'home')
   assert.equal(c.pings, 0)
-  assert.equal(c.mutes, 1)
+  assert.equal(c.mutes, 2)
   assert.ok(c.bank > a.bank)
   assert.equal(c.bonus, 60)
   assert.equal(c.badges, 3)

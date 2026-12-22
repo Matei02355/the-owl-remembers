@@ -6,9 +6,14 @@
   "scripts": {
     "start": "node tools/server.js",
     "test": "node --test tests/*.test.js",
-    "test:browser": "node tests/browser.js"
+    "test:browser": "node tests/browser.js",
+    "vendor": "node tools/vendor.js"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright": "1.66.1"
+  },
+  "dependencies": {
+    "three": "0.188.0"
   }
 }

@@ -1,10 +1,17 @@
 import { Memory, pack, unpack, daily, routes } from './brain.js'
 import { Heist, modes, COOLDOWN } from './sim.js'
 import { districts, limit } from './world.js'
-import { Scene, wind } from './view.js'
+import { wind } from './view.js'
+import { Scene } from './scene.js'
 import { icon } from './icons.js'
 import * as panels from './panels.js'
 import * as audio from './sound.js'
+import { labUI, mountLab } from './lab.js'
+import { Habits, phoneAction } from './distractions.js'
+import { paintPhone, navMessage } from './phone.js'
+import { summary, percent } from './operator.js'
+let disposeLab,
+  recentRun = null
 
 const $ = (s) => document.querySelector(s)
 const $$ = (s) => document.querySelectorAll(s)
@@ -13,7 +20,7 @@ for (const b of $$('[data-icon]')) b.innerHTML = icon(b.dataset.icon)
 wind(dom.wind)
 const dialog = $('dialog'),
   article = $('article'),
-  scene = new Scene(dom.world)
+  scene = new Scene(dom.world, dom.labels)
 const touch = () => matchMedia('(pointer:coarse),(max-width:720px)').matches
 const keys = new Set()
 const key = 'owl.city.v1'
@@ -50,10 +57,12 @@ function load() {
   }
 }
 const save = load()
-let memory = new Memory(save.owl),
+let habits = new Habits(save.habits),
+  memory = new Memory(save.owl),
   stored = true
 function persist() {
   save.owl = memory.save()
+  save.habits = habits.save()
   try {
     localStorage.setItem(key, JSON.stringify(save))
   } catch {
@@ -88,6 +97,7 @@ let game,
   notifier,
   finishDelay,
   stick,
+  jump = false,
   focus = false
 let joy = { x: 0, y: 0 }
 let rival = unpack(location.hash)
@@ -101,10 +111,32 @@ function release() {
   keys.clear()
   stick = null
   focus = false
+  jump = false
   joy = { x: 0, y: 0 }
   $('#pad i').style.transform = ''
 }
+function clearLab() {
+  disposeLab?.()
+  disposeLab = null
+  dialog.classList.remove('dataCenter')
+}
+function enterLab() {
+  show('lab', labUI())
+  dialog.classList.add('dataCenter')
+  disposeLab = mountLab(
+    article,
+    game?.brain ?? memory,
+    game?.district ?? save.district,
+    game ? summary(game) : recentRun,
+    (snapshot) => {
+      rival = { ...snapshot, savedHabits: (game?.habits || habits).save() }
+      start('rival')
+    },
+    game?.habits || habits
+  )
+}
 function show(type, html) {
+  clearLab()
   release()
   screen = type
   article.innerHTML = html
@@ -113,13 +145,14 @@ function show(type, html) {
   dialog.scrollTop = 0
 }
 function hide() {
+  clearLab()
   screen = null
   if (dialog.open) dialog.close()
   release()
   document.activeElement?.blur()
 }
 function memoryPanel() {
-  show('memory', panels.journal(save, memory, save.district))
+  show('memory', panels.journal(save, memory, save.district, habits))
 }
 function endPanel() {
   show('end', panels.results(game, record, save))
@@ -160,12 +193,18 @@ function start(mode, district = save.district, retry = false) {
   }
   const own = mode === 'story' || mode === 'rush'
   const signal = (k) => {
-    if (k === 'learn' && own) persist()
-    else audio.sound(k)
+    if (own && ['learn', 'mute', 'ping', 'ignore'].includes(k)) persist()
+    audio.sound(k)
   }
-  game = new Heist({ ...config, mode, memory: own ? memory : new Memory(config.saved), signal })
+  game = new Heist({
+    ...config,
+    mode,
+    habits: own ? habits : new Habits(config.savedHabits),
+    memory: own ? memory : new Memory(config.saved),
+    signal,
+  })
   replay = null
-  finishDelay = 0
+  finishDelay = null
   record = false
   dom.play.hidden = false
   dom.cover.hidden = true
@@ -180,6 +219,7 @@ function start(mode, district = save.district, retry = false) {
         : '')
   dom.district.textContent = districts[game.district].name
   dom.scoreLabel.textContent = game.rush ? 'Bank + bag' : 'Satchel'
+  paintPhone(dom.messages, null)
   scene.resize()
   scene.paint(game, performance.now() / 1000)
   audio.sound('start')
@@ -187,6 +227,7 @@ function start(mode, district = save.district, retry = false) {
 }
 function score() {
   const g = game
+  recentRun = summary(g)
   if (g.won) {
     if (g.mode === 'story') {
       save.badges[g.district] |= g.badges
@@ -233,7 +274,7 @@ function playFrame(dt) {
       : ''
   write(
     dom.comment,
-    'Replay  /  ' +
+    (at.opened !== undefined ? 'Phone open · ' + at.lost + 's lost  /  ' : 'Replay  /  ') +
       (at.lane < 0 ? 'Patrolling' : 'Guessed ' + routes[at.lane] + ' ' + Math.round(100 * at.guess) + '%') +
       move
   )
@@ -263,18 +304,59 @@ function refresh(frame) {
   write(dom.score, frame ? frame.score : g.bank + g.bag)
   $('.meter i').style.width = Math.min(100, (left * 100) / g.total) + '%'
   $('.objective').classList.toggle('low', left < 9)
+  paintPhone(dom.messages, g, frame)
+  dom.intel.hidden = true
   if (frame) return
+  const lastChoice = g.choices.at(-1)
+  let intel = ''
+  if (g.state === 'ready') {
+    intel =
+      g.mode === 'daily'
+        ? 'Find the key. Ignore your phone.'
+        : g.rush
+          ? 'Return as many shards as you can.'
+          : g.plan.lane < 0
+            ? 'Bring the shard home. Ignore your phone.'
+            : 'Change routes to fool the owl.'
+  } else if (lastChoice && g.t - lastChoice.crossedAt < 2.1 && !g.phone) {
+    const l = lastChoice
+    intel = 'AI learned ' + routes[l.actual] + '  ' + percent(l.probs[l.actual]) + ' → ' + percent(l.updated)
+  }
+  if (intel) {
+    dom.intel.hidden = false
+    write(dom.intel, intel)
+  }
   write(dom.forecast, g.forecast)
+  dom.jump.style.setProperty('--ready', 100 * (1 - g.jumpWait / 1.65) + '%')
+  write(dom.jump.querySelector('span'), g.jumpWait ? g.jumpWait.toFixed(1) + 's' : 'Jump')
+  write(dom.seen, g.brain.seen)
+  if (dom.odds.plan !== g.plan) {
+    dom.odds.plan = g.plan
+    dom.odds.innerHTML = routes
+      .map(
+        (r, i) =>
+          '<span class="' +
+          (g.plan.lane === i ? 'topPick' : '') +
+          '">' +
+          r[0] +
+          ' ' +
+          percent(g.plan.probs[i]) +
+          '</span>'
+      )
+      .join('')
+  }
   dom.forecast.classList.toggle('predicted', g.plan.lane !== -1 && g.forecast.includes('%'))
   dom.focus.classList.toggle('active', g.veil > 0)
   dom.focus.style.setProperty('--charge', 100 * (1 - g.cooldown / COOLDOWN) + '%')
   write(dom.focusState, g.veil ? 'Hidden' : g.cooldown ? g.cooldown.toFixed(1) + 's' : 'Focus')
   let hint
   if (g.danger > 0) hint = 'In the light! Move or use Focus'
+  else if (g.phone) hint = navMessage(g)
   else if (g.fox.hidden) hint = 'Safe in the shadows'
   else if (g.veil > 0) hint = 'Pings muted  ·  +2s each'
   else if (g.state === 'ready')
     hint = touch() ? 'Drag to move · Tap Focus' : '<kbd>WASD</kbd> or <kbd>↑←↓→</kbd> to move'
+  else if (g.alert && !g.rush) hint = navMessage(g)
   else if (locked) hint = 'Grab the gold key before the shard'
   else if (g.rush) hint = 'Hauls ' + g.deliveries + '  ·  Bag +' + g.bag + '  ·  Caught ' + g.snares
   else if (g.back) hint = 'Return to the lit desk on the left'
@@ -290,7 +372,12 @@ function refresh(frame) {
 function share() {
   const url = new URL(location.href)
   url.search = ''
-  url.hash = pack(game ? game.brain : memory, game?.district ?? save.district, game?.seed ?? 0)
+  url.hash = pack(
+    game ? game.brain : memory,
+    game?.district ?? save.district,
+    game?.seed ?? 0,
+    (game?.habits || habits).save()
+  )
   show('share', panels.sharePanel(url.href))
   $('input').select()
 }
@@ -308,6 +395,22 @@ async function copy() {
 function action(a) {
   audio.unlock()
   switch (a) {
+    case 'openPhone':
+    case 'more':
+    case 'dismiss':
+      phoneAction(game, a)
+      break
+    case 'camera':
+      if (scene.toggle) notice(scene.toggle())
+      else notice('Flat view · 3D requires WebGL 2')
+      break
+    case 'jump':
+      jump = true
+      break
+    case 'lab':
+      if (replay) return
+      enterLab()
+      break
     case 'sound':
       save.muted = audio.enabled
       audio.quiet(save.muted)
@@ -349,6 +452,8 @@ function action(a) {
       break
     case 'confirm':
       memory = new Memory()
+      habits = new Habits()
+      recentRun = null
       persist()
       memoryPanel()
       break
@@ -408,6 +513,11 @@ window.addEventListener('keydown', (e) => {
     if (screen === 'end' && e.code === 'KeyR') action('retry')
     return
   }
+  if (game?.phone && e.code === 'Escape') {
+    e.preventDefault()
+    action('dismiss')
+    return
+  }
   if (e.code === 'Escape') {
     e.preventDefault()
     if (replay) endReplay()
@@ -415,6 +525,23 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (!game || replay) return
+  if (e.code === 'KeyE') {
+    action(game.phone ? 'more' : 'openPhone')
+    return
+  }
+  if (e.code === 'KeyQ') {
+    action('dismiss')
+    return
+  }
+  if (e.code === 'KeyC') {
+    action('camera')
+    return
+  }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ') {
+    e.preventDefault()
+    jump = true
+    return
+  }
   if (movement.includes(e.code) || e.code === 'Space') {
     e.preventDefault()
     if (e.code === 'Space') focus = true
@@ -460,13 +587,17 @@ function tick(now) {
       if (game.state !== 'end') {
         const x = joy.x + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft')
         const y = joy.y + down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp')
-        game.step(dt, { x, y, focus })
+        game.step(dt, { x, y, focus, jump })
+        jump = false
         focus = false
-        if (game.state === 'end') {
+      }
+      if (game.state === 'end') {
+        if (finishDelay === null) {
           score()
           release()
-        }
-      } else if ((finishDelay += dt) > 0.48) endPanel()
+          finishDelay = 0
+        } else if ((finishDelay += dt) > 0.48) endPanel()
+      }
       scene.paint(game, now / 1000)
       refresh()
     }

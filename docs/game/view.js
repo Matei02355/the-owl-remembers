@@ -1,7 +1,7 @@
 import { W, H, lanes, limit, createMap } from './world.js'
 import { ink, tau } from './draw.js'
 import { paintBase, animateCity } from './city.js'
-import { fox, owl, beam, ping, shard, vaultKey } from './actors.js'
+import { fox, owl, beam, shard, vaultKey } from './actors.js'
 
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const img = new Image()
@@ -147,8 +147,7 @@ export class Scene {
       const item = map.items[idx]
       if (frame ? frame.collected & (1 << idx) : item.gone) continue
       const { x, y, id } = item
-      if (item.kind === 'ping') ping(c, x, y, blink, id, veil > 0)
-      else if (item.kind === 'key') {
+      if (item.kind === 'key') {
         vaultKey(c, x, y, blink)
         label(c, 'Key', x, y + (y > 345 ? -49 : 49), gold, 17)
       } else {
@@ -182,7 +181,7 @@ export class Scene {
         label(c, locked ? (onLeft ? '‹ Key' : 'Key ›') : back ? '‹ Home' : 'Shard ›', edge, 260, teal, 16)
     }
     owl(c, o, blink, danger > 0 || !!o.noise)
-    fox(c, p, blink, veil, back)
+    fox(c, { ...p, y: p.y - (p.lift || 0) }, blink, veil, back)
     if (veil) {
       for (let j = 0; j < 7; j++) {
         const a = t * 3 + j * 0.9
@@ -201,19 +200,8 @@ export class Scene {
       c.fillRect(offset, top, w, h)
       c.globalAlpha = 1
     }
-    if (!frame && g.state === 'live' && !danger && !veil && !p.hidden) {
-      const lure = map.items.find(
-        (item) => item.kind === 'ping' && !item.gone && Math.hypot(item.x - p.x, item.y - p.y) < 189
-      )
-      if (lure) {
-        const x = limit(lure.x, offset + 135, offset + w - 135),
-          y = lure.y + (lure.y > 420 ? -53 : 52)
-        label(c, lure.label + ' · ' + lure.snippet, x, y, '#ffb0b9', 15)
-      }
-    }
     if (!frame && g.state === 'ready') {
       label(c, 'You', 125, 388, gold, 15)
-      if (g.mode === 'story' && g.district === 0) label(c, 'Group chat  −5s', 393, 402, '#ffacb3', 15)
       if (w === W) {
         const task = g.rush
           ? 'Bank as many shards as you can'

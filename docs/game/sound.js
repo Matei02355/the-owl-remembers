@@ -1,5 +1,8 @@
 // Small synthesized bells. Never start the audio device before a user gesture.
 const phrases = {
+  jump: [392, 528],
+  incoming: [880, 1320],
+  reply: [647, 965],
   key: [440, 554.37, 659.25, 880],
   start: [293.66, 440, 587.33],
   star: [987.77, 1318.51],

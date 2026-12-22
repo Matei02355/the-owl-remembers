@@ -1,4 +1,11 @@
 const paths = {
+  camera: '<path d="M3 7h4l2-3h6l2 3h4q1 0 1 1v11H2V8q0-1 1-1Z"/><circle cx="12" cy="12.5" r="3.5"/>',
+  jump: '<path d="M5 10 12 3l7 7M12 3v14M4 21h16"/>',
+  send: '<path d="M3 11 21 3l-7 18-3-7-8-3Zm8 3 10-11"/>',
+  server:
+    '<rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.2M6 17h.2M11 7h7m-7 10h7"/>',
+  heart: '<path fill="currentColor" d="M12 21C-8 9 6-2 12 7c7-9 20 2 0 14Z"/>',
+  phone: '<rect x="5" y="1.5" width="14" height="21" rx="3"/><path d="M10 5h4M11 19h2"/>',
   play: '<path fill="currentColor" stroke="none" d="M5 3q0-2 2-1l15 9q1 1 0 2L7 22q-2 1-2-1Z"/>',
   rush: '<path d="M9 2h10M9 22h10M10 3c0 6 8 10 8 17M18 3c0 6-8 10-8 17M9 7H4m3 5H1m8 5H4M12 7h4m-4 10h4"/>',
   calendar:

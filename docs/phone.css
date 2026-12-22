@@ -1,0 +1,408 @@
+#messages,
+#intel {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+#messages {
+  left: max(1.3em, env(safe-area-inset-left));
+  top: 1.12em;
+  width: 22em;
+  font-size: clamp(13px, min(2.16dvh, 1.3vw), 19px);
+}
+.phoneCard {
+  pointer-events: auto;
+  background: linear-gradient(120deg, #f9f8fffa, #ebf4fffa);
+  color: #182139;
+  border-radius: 1.35em;
+  padding: 1em;
+  box-shadow:
+    0 12px 48px #02061e70,
+    0 1px 5px #02061e55;
+  border: 1px solid #fff9;
+  position: relative;
+  overflow: hidden;
+}
+.preview {
+  animation: incoming 0.3s ease-out;
+}
+@keyframes incoming {
+  from {
+    transform: translateY(-1.5em) scale(0.93);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.messageBody,
+.phoneHead {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+}
+.pfp {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.7em;
+  height: 2.7em;
+  border-radius: 0.9em;
+  color: #fff;
+  background: linear-gradient(145deg, #8a6ffa, #513dc9);
+  box-shadow: 0 3px 8px #1f113030;
+}
+.pfp svg {
+  width: 1.55em;
+  height: 1.55em;
+}
+.pfp1 {
+  background: linear-gradient(135deg, #ff886f, #dc2159);
+}
+.pfp2 {
+  background: linear-gradient(135deg, #151b42, #2a8397);
+}
+.pfp2 svg {
+  width: 1.2em;
+}
+.messageBody small {
+  font-size: 0.77em;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #535775;
+}
+.messageBody em {
+  font-weight: 600;
+  margin-left: 0.5em;
+  font-style: normal;
+}
+.messageBody strong {
+  font-weight: 800;
+  font-size: 0.95em;
+  line-height: 1.32;
+  display: block;
+  margin-top: 0.18em;
+}
+.messageBody button,
+.phoneHead button {
+  margin-left: auto;
+  align-self: start;
+  border-radius: 100%;
+  padding: 0.26em;
+  color: #263052;
+  background: #1a1b4012;
+}
+.phoneChoice {
+  display: flex;
+  gap: 0.6em;
+  margin-top: 0.88em;
+}
+.phoneChoice button,
+.oneMore,
+.putAway {
+  border-radius: 0.7em;
+  font-weight: 800;
+  padding: 0.6em 0.73em;
+  font-size: 0.85em;
+  background: #d9def1;
+  gap: 0.45em;
+  flex: 1;
+}
+.phoneChoice [data-go='openPhone'] {
+  flex: 1.55;
+  white-space: nowrap;
+}
+.phoneCard kbd {
+  color: #152044;
+  border-color: #1d294952;
+}
+.phoneChoice .silence,
+.putAway {
+  background: #086961;
+  color: #fff;
+}
+.putAway kbd {
+  color: #fff;
+  border-color: #fffa;
+}
+.timerLine {
+  height: 3px;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  background: #7966ed;
+  width: var(--remaining);
+}
+.expanded {
+  padding: 0.85em;
+  border: 4px solid #101930;
+  border-radius: 1.75em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.68em;
+}
+.phoneHead {
+  border-bottom: 1px solid #aeb8d485;
+  padding-bottom: 0.64em;
+}
+.phoneHead .pfp {
+  font-size: 0.8em;
+}
+.phoneBody {
+  min-height: 0;
+}
+.phoneTax {
+  text-align: center;
+  color: #ad304b;
+  font-size: 0.83em;
+  font-weight: 800;
+}
+.chatMessages {
+  height: min(25dvh, 12.5em);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #97aad3 transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  touch-action: pan-y;
+}
+.chatMessages small {
+  color: #556181;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 800;
+  margin-left: 0.7em;
+}
+.chatMessages p {
+  padding: 0.56em 0.8em;
+  border-radius: 1em 1em 1em 0.23em;
+  background: #dbe0f2;
+  font-size: 0.9em;
+  font-weight: 700;
+  width: fit-content;
+  max-width: 92%;
+}
+.chatMessages .you {
+  margin-left: auto;
+  color: white;
+  background: #6353ce;
+  border-radius: 1em 1em 0.26em 1em;
+}
+.likes {
+  display: flex;
+  gap: 0.55em;
+  justify-content: center;
+  align-items: center;
+  font-size: 0.83em;
+  font-weight: 800;
+  margin-top: 0.6em;
+}
+.likes svg {
+  color: #e73863;
+}
+.oneMore,
+.putAway {
+  flex: none;
+  padding: 0.68em;
+  font-size: 0.91em;
+}
+.tinyMovie {
+  height: min(26dvh, 13.4em);
+  min-height: 6em;
+  position: relative;
+  border-radius: 0.83em;
+  background: linear-gradient(163deg, #251157, #9854d5 59%, #ec92b3);
+  overflow: hidden;
+}
+.tinyMovie.film1 {
+  background: linear-gradient(143deg, #293b78, #207e9a, #59f8b5);
+}
+.tinyMovie.film2 {
+  background: linear-gradient(160deg, #941255, #ff6977, #daaf78);
+}
+.reelMoon {
+  position: absolute;
+  width: 55%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffe5a0;
+  left: 22%;
+  bottom: 3%;
+  box-shadow: 0 0 34px #ffc067;
+}
+.reelStars {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#fff 8%, transparent 11%) 0 0 / 3.65em 2.45em;
+  animation: swish 5s linear infinite;
+}
+.dancer {
+  position: absolute;
+  height: 80%;
+  bottom: 6%;
+  width: 100%;
+  transform-origin: 50% 80%;
+  animation: groove 0.72s ease-in-out infinite alternate;
+}
+.dancer svg {
+  width: 100%;
+  height: 100%;
+}
+.tinyMovie strong {
+  font-size: 0.86em;
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  text-align: center;
+  padding: 1em 0.25em 0.6em;
+  color: white;
+  background: linear-gradient(transparent, #0b1029e3);
+}
+.tinyMovie > span {
+  font-size: 0.63em;
+  font-weight: 800;
+  position: absolute;
+  top: 0.7em;
+  left: 0.85em;
+  color: white;
+  letter-spacing: 0.13em;
+}
+@keyframes swish {
+  to {
+    background-position: 3.65em 2.45em;
+  }
+}
+@keyframes groove {
+  0% {
+    transform: rotate(-16deg);
+  }
+  48% {
+    transform: translateY(-7%) scale(1.08);
+  }
+  100% {
+    transform: rotate(16deg);
+  }
+}
+#intel {
+  left: 50%;
+  bottom: 0.88em;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  letter-spacing: 0.012em;
+  padding: 0.57em 1.15em;
+  color: var(--aqua);
+  background: #091729f5;
+  border: 1px solid #5ecfb0b0;
+  border-radius: 1em;
+  font-weight: 800;
+  box-shadow: 0 2px 8px #0618325c;
+  font-size: 0.94em;
+}
+.habits {
+  border-block: 1px solid #bbcae333;
+  padding: 0.6em 0;
+  display: grid;
+  gap: 0.44em;
+}
+.habits b {
+  color: var(--aqua);
+}
+.habits span,
+.attention {
+  font-size: 0.87em;
+  color: var(--dim);
+}
+.attention {
+  margin: -0.2em 0;
+  color: #ffdd9e;
+  font-weight: 700;
+}
+.nextBait {
+  letter-spacing: 0.06em;
+  color: var(--aqua);
+}
+article:has(.medal) {
+  gap: 0.8em;
+  padding: 1.6em 1.7em;
+}
+article:has(.medal) .link {
+  font-size: 0.8em;
+  padding: 0;
+  white-space: nowrap;
+}
+article:has(.medal) .medal {
+  font-size: 1.5em;
+}
+@media (max-width: 740px), (pointer: coarse) {
+  .phoneCard kbd {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #messages {
+    left: 50%;
+    transform: translateX(-50%);
+    top: 0.62em;
+    font-size: clamp(12.5px, 3.55vw, 16px);
+    width: min(92%, 25em);
+  }
+  .expanded {
+    max-height: calc(100dvh - 15em);
+    overflow: auto;
+    gap: 0.46em;
+  }
+  .phoneCard {
+    padding: 0.76em;
+  }
+  .phoneChoice {
+    margin-top: 0.58em;
+  }
+  .messageBody strong {
+    font-size: 0.9em;
+  }
+  .chatMessages {
+    height: min(19dvh, 10em);
+  }
+  .tinyMovie {
+    height: 17dvh;
+  }
+}
+@media (max-height: 540px) and (min-aspect-ratio: 1/1) {
+  #messages {
+    font-size: 11px;
+    width: 21em;
+    left: max(0.7em, env(safe-area-inset-left));
+    top: 0.65em;
+  }
+  .expanded {
+    padding: 0.6em;
+    gap: 0.3em;
+    max-height: 74dvh;
+    overflow: auto;
+  }
+  .chatMessages,
+  .tinyMovie {
+    height: 22dvh;
+  }
+  .phoneHead {
+    padding-bottom: 0.3em;
+  }
+  #intel {
+    font-size: 0.92em;
+    bottom: 0.6em;
+  }
+  article:has(.medal) {
+    gap: 0.43em;
+    padding: 0.9em 1em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dancer,
+  .reelStars,
+  .preview {
+    animation: none;
+  }
+}
