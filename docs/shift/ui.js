@@ -16,7 +16,13 @@ export const screen = `
 <div id="assign"><span id="eyebrow"></span><span id="score"></span><h2 id="goal"></h2><section id="checklist"></section></div>
 <div id="meters"><div><small>Core</small><strong id="degrees"></strong><i><em></em></i></div><div><small>Battery</small><strong id="cell"></strong><i><em></em></i></div><div class="count"><small id="remaining">Lab due</small><strong id="time"></strong></div></div>
 <div id="aim"></div><div id="target"></div><div id="callout"></div>
-<button id="partner" data-action="sendBit" hidden><img src="shift/bit.svg" alt=""><span><b id="command"></b><span id="planInfo"></span></span><kbd>B</kbd><em></em></button>
+<div id="partnerTools" hidden>
+  <button id="partner" data-action="sendBit" hidden><img src="shift/bit.svg" alt=""><span><b id="command"></b><span id="planInfo"></span></span><kbd>B</kbd><em></em></button>
+  <button id="routes" data-action="routes" title="Compare repair routes" aria-label="Compare repair routes">
+   <svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 16H18a3 3 0 0 0 0-6H6a3 3 0 0 1 0-6h10m-3-3 3 3-3 3"/><circle cx="4" cy="16" r="2.3"/></svg>
+   <span>Plan <kbd>V</kbd></span>
+  </button>
+</div>
 <div id="controls"><div id="stick"><i></i></div><div id="walk"></div>
 <button data-action="pocket" id="pocket" aria-label="Open phone"><kbd>P</kbd><b>Phone</b></button>
 <button data-action="assist" id="assist"><kbd>R</kbd><b>Guide</b></button>
@@ -227,7 +233,7 @@ export function radioText(g, history, language, free) {
         '<p>My repair charge is spent. I can help with directions, puzzles and your attention stats.</p>'
   }
   if (plan) {
-    const route = [...plan.order, 3].map((i) => jobs[i]).join(' → ')
+    const route = [...(plan.safer ? plan.order : plan.soloOrder), 3].map((i) => jobs[i]).join(' → ')
     const times = [
       ['Solo', plan.solo],
       ['With Bit', plan.finish],
@@ -248,10 +254,11 @@ export function radioText(g, history, language, free) {
       (g.planner.count.some(Boolean) ? 'learned pace' : 'starting pace') +
       '</small>' +
       times +
-      '<footer>Bit → ' +
-      jobs[plan.helper] +
+      '<footer>' +
+      (plan.safer ? 'Bit → ' + jobs[plan.helper] : 'Bit on standby') +
       '<br>You → ' +
       route +
+      (g.hunting ? '' : btn('routes', 'Compare routes ↗', 'class="openRoutes"')) +
       '</footer></section>' +
       lines
   }
@@ -386,6 +393,7 @@ export function guide() {
  <p><b>Catch the RAM thief.</b> After two repairs follow the red arrows. Sprint past his dodge. Face him up close and press E. If he steals RAM, cut him off at a turn. At 04, pick two sticks for each server’s exact GB total. Press Space to install each machine, then E to submit.</p>
  <p><b>B · Send Bit.</b> Your drone learns how long your repairs take and compares routes. Use its suggestion or press <b>T</b> for the shift radio. Try “fix power”. One repair per shift. Free chat is an optional language model. The 5T computer is fictional.</p>
  <p><b>Q · Quiet.</b> Mute distractions for 18s. X or × dismisses a ping. Some open Loops or Stack automatically. Close with Esc within 3s before interacting to keep your bonus. F checks pings. P opens Loops. Swipe, scroll or use ↑ ↓. Double tap to like. Comments last one run.</p>
+ <p><b>V · Plan.</b> Compare drone assignments and a solo route. Bit predicts travel, repair time, peak temperature and battery use. Previewing a route pauses the shift. Follow the orange path when you commit.</p>
  <p><b>G · Auto Quiet.</b> After a ping pulls you in, Bit learns where you lose time. Arm it with G, the prompt or Shift radio. Bit spends one regular Quiet charge on a personal alert there when ready. Ops still gets through. Press G again to cancel before it fires.</p>
  <p><b>Earn the three badges.</b> Finish a backup without engaging with your phone, without repair errors, or before any RAM is stolen. You can earn each badge on a different run.</p>
  <p><b>Daily run</b> changes at midnight UTC. <b>Overtime</b> keeps the clock running across backups. Expect binary patching on the daily board and after your first overtime upload.</p>

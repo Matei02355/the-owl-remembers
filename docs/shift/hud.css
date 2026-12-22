@@ -597,10 +597,14 @@ kbd {
 #toast {
   pointer-events: none;
 }
-#partner {
+#partnerTools {
   position: absolute;
   top: calc(4% + 7.45em);
   left: 3.1%;
+  display: flex;
+}
+#partner {
+  position: relative;
   align-items: center;
   gap: 0.95em;
   padding: 0.75em 1em;
@@ -652,19 +656,23 @@ kbd {
   width: var(--progress);
 }
 @media (max-aspect-ratio: 1/1) {
-  #partner {
+  #partnerTools {
     left: 5%;
     top: calc(3% + 11.25em);
+  }
+  #partner {
     padding: 0.66em 0.83em;
   }
-  #hud:has(#pings:not([hidden])) #partner {
+  #hud:has(#pings:not([hidden])) #partnerTools {
     visibility: hidden;
   }
 }
 @media (max-height: 560px) and (min-aspect-ratio: 1/1) {
-  #partner {
+  #partnerTools {
     top: calc(5% + 3.25em);
     font-size: 0.9em;
+  }
+  #partner {
     padding: 0.57em 0.68em;
   }
   #partner img {

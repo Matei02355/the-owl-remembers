@@ -326,6 +326,82 @@ test('the drone plans from measured repair times and reconsiders an assignment',
   assert.match(answer('suggest a plan', g), /Cooling/)
   assert.ok(new Planner(g.planner.save).seconds[2] > 19)
 })
+test('comparing four plans is free, solo keeps the charge, and a custom assignment follows its own path', () => {
+  const g = new Shift()
+  const { options, best, solo } = g.planner.compare(g)
+  assert.deepEqual(
+    options.map((p) => p.helper),
+    [-1, 0, 1, 2],
+  )
+  assert.equal(best.helper, 0)
+  assert.ok(best.finish < solo.finish)
+  assert.equal(g.applyPlan(3), false)
+  assert.equal(g.serial, 0)
+  assert.ok(g.applyPlan(-1))
+  assert.deepEqual(g.order, solo.order)
+  assert.equal(g.serial, solo.order[0])
+  assert.equal(g.spent, false)
+  assert.equal(g.started, false)
+  const cooling = options.find((p) => p.helper === 2)
+  assert.ok(g.applyPlan(2))
+  assert.equal(g.task.id, 2)
+  assert.ok(Math.abs(g.task.eta - cooling.remote) < 0.001)
+  assert.equal(g.serial, cooling.order[0])
+  assert.deepEqual(g.order.slice(0, -1), cooling.order)
+  assert.equal(g.planner.compare(g), null)
+  assert.equal(g.applyPlan(-1), false)
+})
+test('Bit recommends finishing a nearly complete last repair solo and drops partial times between boards', () => {
+  const g = new Shift({ mode: 'endless' })
+  g.complete(1, false)
+  g.complete(2, false)
+  // The player is already at Network, with Bit still across the hall.
+  g.thief = null
+  g.secured = true
+  Object.assign(g.player, waypoint(stations[0]))
+  g.interact()
+  g.planner.elapsed[0] = 5.5
+  assert.equal(g.planner.compare(g).best.helper, -1)
+  assert.match(answer('Best plan?', g), /Keep my charge/)
+  assert.ok(g.applyPlan(0))
+  playFor(g, 10)
+  assert.equal(g.planner.count[0], 0)
+  g.newBoard()
+  assert.deepEqual(g.planner.elapsed, [0, 0, 0])
+  assert.equal(g.planner.remaining(0), 6)
+})
+test('a slower split outranks a faster one when the predicted battery would run out', () => {
+  const g = new Shift()
+  g.battery = 10.4
+  const { best, options, solo } = g.planner.compare(g)
+  const network = options.find((p) => p.helper === 0)
+  assert.equal(network.risk, 'Battery')
+  assert.equal(solo.risk, 'Battery')
+  assert.ok(network.finish < best.finish)
+  assert.equal(best.helper, 1)
+  assert.equal(best.risk, '')
+  assert.ok(best.low > 0 && best.low < 1)
+  assert.ok(g.applyPlan(1))
+  g.quiet()
+  playFor(g, best.remote + 0.12)
+  assert.equal(g.done, null)
+  assert.equal(g.status[1], 2)
+})
+test('Bit considers peak temperature before the pump drop and flags a missed deadline', () => {
+  const g = new Shift()
+  g.heat = 94.8
+  const { best, solo } = g.planner.compare(g)
+  assert.equal(solo.risk, 'Heat')
+  assert.equal(best.helper, 2)
+  assert.equal(best.risk, '')
+  assert.ok(best.peak > 99 && best.peak < 100)
+  const another = new Shift()
+  another.left = 20
+  const plan = another.planner.compare(another)
+  assert.equal(plan.solo.risk, 'Deadline')
+  assert.equal(plan.best.risk, '')
+  assert.ok(plan.best.finish < another.left)
+})
 test('dispatch moves Bit to the actual cabinet and uses only one charge', () => {
   const g = new Shift()
   const where = { ...g.bot }
@@ -557,7 +633,8 @@ test('a preview pulls the phone into view, and a quick dismissal preserves the q
   assert.ok(g.blocked > 0)
 })
 test('swiping or waiting counts once, and closing a takeover returns to the same patch', () => {
-  const g = new Shift()
+  const messages = []
+  const g = new Shift({ signal: (_, message) => messages.push(message) })
   moveTo(g, 0)
   g.interact()
   g.solve(0)
@@ -571,8 +648,39 @@ test('swiping or waiting counts once, and closing a takeover returns to the same
   g.closePhone()
   assert.equal(g.panel, 0)
   assert.equal(g.board.wire, 0)
+  assert.match(messages.at(-1), /s away · Cable A selected/)
   g.solve(g.board.pool.indexOf(0) + 3)
   assert.equal(g.board.links.length, 1)
+})
+test('closing the phone reports the current task even when Bit and the thief moved during a scroll', () => {
+  const messages = []
+  const g = new Shift({ signal: (_, message) => messages.push(message) })
+  g.complete(0, false)
+  assert.ok(g.applyPlan(1))
+  g.openPhone(1, true)
+  g.advance(g.task.eta + 0.25)
+  assert.ok(g.thief)
+  g.closePhone()
+  assert.match(messages.at(-1), /away · Catch the RAM thief/)
+  g.openPhone(1, true)
+  g.advance(15)
+  assert.ok(g.thief.stolen)
+  g.quiet()
+  assert.match(messages.at(-1), /Quiet 18s · Recover \d+ GB/)
+})
+test('a reminder preserves binary cable labels and keeps unrevealed breaker targets hidden', () => {
+  const g = new Shift({ mode: 'daily' })
+  g.panel = 0
+  g.solve(1)
+  assert.equal(g.resumeTask(), 'Cable ' + g.board.codes[1].toString(2).padStart(4, '0') + ' selected')
+  g.panel = 1
+  assert.equal(g.resumeTask(), '0 kW set')
+  g.board.revealed = true
+  assert.equal(g.resumeTask(), '0/' + g.board.watts + ' kW set')
+  g.panel = 2
+  assert.equal(g.resumeTask(), 'Lock pump 1 of 3')
+  g.panel = 3
+  assert.equal(g.resumeTask(), '0/' + g.rack.target + ' GB fitted')
 })
 test('dismiss, Quiet, the radio, work alerts and installing protect against forced opens', () => {
   const g = new Shift()

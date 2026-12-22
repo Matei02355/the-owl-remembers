@@ -21,6 +21,15 @@ const hints = [
   'At 04, fit two sticks per server and mount both servers before uploading.',
 ]
 export function reason(g, p) {
+  if (!p.safer) {
+    return (
+      'Keep my charge. Take ' +
+      p.soloOrder.map((i) => jobs[i]).join(' → ') +
+      (p.risk
+        ? '. We’re at risk. Check the repair plan before moving.'
+        : '. I can’t get you to Uplink any faster.')
+    )
+  }
   const id = p.helper,
     learned = g.planner.count[id]
   return (

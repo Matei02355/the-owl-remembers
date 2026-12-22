@@ -1,0 +1,368 @@
+#routes {
+  background: #0b1c1df0;
+  color: var(--ice);
+  border: 1px solid #6aac9c70;
+  border-radius: 0.21em;
+  margin-left: 0.32em;
+  padding: 0.45em 0.72em;
+  font-size: 0.85em;
+  line-height: 1;
+  gap: 0.4em;
+  flex-direction: column;
+}
+#routes span {
+  display: flex;
+  align-items: center;
+  gap: 0.53em;
+}
+#routes svg {
+  width: 1.75em;
+  height: 1.48em;
+}
+#routes:hover,
+.openRoutes:hover {
+  color: #fff;
+  border-color: var(--ice);
+  background: #123a38;
+}
+.openRoutes {
+  margin-top: 0.75em;
+  display: flex;
+  border: 1px solid #8ffadb66;
+  padding: 0.55em 0.9em;
+  color: var(--ice);
+  letter-spacing: 0.075em;
+  font-size: 0.96em;
+}
+.planSheet {
+  font-size: clamp(12.5px, min(1.34vw, 2.1dvh), 21px);
+  width: min(57.5em, 95vw);
+  max-height: 94dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  border: 1px solid #50716b;
+  border-top: 4px solid var(--ice);
+  color: var(--ivory);
+  background: #0e1b1c;
+  box-shadow: 0 2em 8em #000a;
+  padding: 1.28em 1.6em 1.1em;
+  overscroll-behavior: contain;
+}
+.planTop {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding-bottom: 1.05em;
+}
+.planTop img {
+  width: 2.52em;
+}
+.planTop h2 {
+  font: 400 2.05em/1.1 Head;
+  letter-spacing: 0.012em;
+}
+.planTop small {
+  color: var(--ice);
+  margin-left: auto;
+}
+.planTop .x {
+  position: static;
+  margin-left: 0.1em;
+  flex: none;
+}
+.planBody {
+  display: grid;
+  grid-template-columns: 1.14fr 1fr;
+  gap: 1.6em;
+}
+.mapSide {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 50%, #10292a, #081214);
+  border: 1px solid #43645f88;
+  padding: 0.7em 0.5em 1em;
+}
+.routeMap {
+  width: 100%;
+  max-height: 24em;
+  flex: auto;
+  font-family: Mono, monospace;
+  letter-spacing: 0.03em;
+}
+.legend {
+  padding: 0.74em 0.7em;
+  display: flex;
+  align-items: center;
+  gap: 1.8em;
+  font-size: 0.81em;
+}
+.legend span {
+  display: flex;
+  gap: 0.56em;
+  align-items: center;
+  color: #ffaf62;
+}
+.legend span + span {
+  color: var(--ice);
+}
+.legend span::before {
+  content: '';
+  width: 2em;
+  border-top: 2px solid currentColor;
+}
+.legend span + span::before {
+  border-top-style: dashed;
+}
+.itinerary {
+  font-size: 0.86em;
+  line-height: 1.45;
+  text-align: center;
+  padding: 0 0.4em;
+}
+.choices {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+.assignTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75em;
+}
+.assignTitle b {
+  font-weight: 500;
+  text-transform: uppercase;
+  font-size: 1.04em;
+  letter-spacing: 0.06em;
+}
+.assignTitle small {
+  color: #adcac2;
+}
+.duties {
+  display: grid;
+  gap: 0.46em;
+}
+.duties button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.64em;
+  min-height: 2.94em;
+  padding: 0.6em 1em;
+  letter-spacing: 0;
+  text-transform: none;
+  background: #172829;
+  border: 1px solid #38514d;
+}
+.duties button::before {
+  content: '';
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 100%;
+  border: 1.5px solid #84a09a;
+}
+.duties button[aria-pressed='true'] {
+  border-color: var(--ice);
+  background: #163b35;
+}
+.duties button[aria-pressed='true']::before {
+  background: var(--ice);
+  border-color: var(--ice);
+  box-shadow: 0 0 0.76em #8affdf5c;
+}
+.duties button:hover {
+  color: #fff;
+  background: #25403e;
+}
+.duties b {
+  margin-left: auto;
+  font-weight: 600;
+}
+.duties small {
+  font-size: 0.7em;
+  color: var(--ice);
+  letter-spacing: 0.045em;
+}
+.duties small:empty {
+  display: none;
+}
+.why.warn,
+.duties .hazard small {
+  color: #ff998b;
+}
+.forecast {
+  display: flex;
+  gap: 0.7em;
+  justify-content: space-between;
+  padding: 1em 0 0.92em;
+  color: #bfd6d1;
+  font-size: 0.83em;
+  border-bottom: 1px solid var(--line);
+}
+.forecast b {
+  color: #fff1ce;
+}
+.why {
+  font-size: 0.86em;
+  line-height: 1.45;
+  color: #c3d6cf;
+  margin: 0.85em 0 0.98em;
+  min-height: 2.9em;
+}
+.choices .primary {
+  min-width: 0;
+  width: 100%;
+  font-size: 1.17em;
+  min-height: 2.9em;
+}
+.assumptions {
+  margin-top: 1.22em;
+  color: #afc5c2;
+  line-height: 1.43;
+  font-size: 0.76em;
+  letter-spacing: 0;
+}
+@media (pointer: coarse) {
+  #routes {
+    min-width: 4.7em;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  .planSheet {
+    padding: 1.15em;
+    max-height: 96dvh;
+    font-size: clamp(12px, 3.3vw, 16px);
+  }
+  .planTop {
+    gap: 0.6em;
+    padding-bottom: 0.9em;
+  }
+  .planTop h2 {
+    font-size: 1.76em;
+  }
+  .planTop img {
+    width: 2.2em;
+  }
+  .planTop small {
+    font-size: 0.72em;
+  }
+  .planBody {
+    grid-template-columns: 1fr;
+    gap: 1em;
+  }
+  .mapSide {
+    padding: 0.38em 0 0.75em;
+  }
+  .routeMap {
+    max-height: 31dvh;
+  }
+  .legend {
+    padding: 0.3em 0.6em 0.54em;
+  }
+  .itinerary {
+    font-size: 0.89em;
+  }
+  .duties {
+    grid-template-columns: 1fr 1fr;
+  }
+  .duties button {
+    padding: 0.57em 0.66em;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    justify-items: flex-start;
+    gap: 0.15em;
+    font-size: 0.93em;
+    min-height: 3.58em;
+  }
+  .duties button::before {
+    display: none;
+  }
+  .duties small:not(:empty) {
+    grid-column: 1/3;
+    grid-row: 2;
+  }
+  .assignTitle {
+    margin: 0 0 0.5em;
+  }
+  .why {
+    margin: 0.75em 0;
+    font-size: 0.94em;
+  }
+  .forecast {
+    font-size: 0.9em;
+  }
+  .assumptions {
+    font-size: 0.85em;
+    margin-top: 0.85em;
+  }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .planSheet {
+    padding: 0.82em 1em;
+  }
+  .routeMap {
+    max-height: 27dvh;
+  }
+  .forecast {
+    padding: 0.72em 0;
+  }
+}
+@media (max-width: 370px) {
+  #partnerTools {
+    font-size: 0.92em;
+  }
+  #routes {
+    min-width: 0;
+  }
+  .forecast {
+    font-size: 0.78em;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .planSheet {
+    padding: 0.78em 1.12em;
+    font-size: clamp(10.5px, 2.99dvh, 13px);
+  }
+  .planTop {
+    padding-bottom: 0.5em;
+  }
+  .planTop h2 {
+    font-size: 1.47em;
+  }
+  .planTop img {
+    width: 2em;
+  }
+  .routeMap {
+    max-height: 49dvh;
+  }
+  .mapSide {
+    padding: 0.4em 0;
+  }
+  .duties button {
+    min-height: 2.44em;
+    padding: 0.35em 0.76em;
+  }
+  .why {
+    margin: 0.56em 0;
+    min-height: 2.75em;
+  }
+  .forecast {
+    padding: 0.52em 0;
+  }
+  .assumptions {
+    margin-top: 0.62em;
+  }
+  .assignTitle {
+    margin-bottom: 0.49em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .traveller {
+    display: none;
+  }
+}

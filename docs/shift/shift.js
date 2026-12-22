@@ -1,7 +1,15 @@
 import { Loops } from './loops.js'
 import { Focus, phases } from './focus.js'
 import { Rack, Thief } from './incident.js'
-import { Planner, travelSpeed, repairDuration } from './dispatch.js'
+import {
+  Planner,
+  travelSpeed,
+  repairDuration,
+  walkSpeed,
+  pumpDrop,
+  heatRate,
+  batteryDrain,
+} from './dispatch.js'
 import { clamp, walk, rand, distance, stations, waypoint, route } from './floor.js'
 export const modeNames = { shift: 'Night shift', daily: 'Daily run', endless: 'Overtime' }
 export const sources = ['Group chat', 'Clips', 'Arcade']
@@ -133,6 +141,7 @@ export class Shift {
     this.newBoard()
   }
   newBoard() {
+    this.planner.elapsed.fill(0)
     this.status = [1, 1, 1, 0]
     this.panel = -1
     this.task = null
@@ -222,9 +231,13 @@ export class Shift {
     this.cooldown = 29
     this.focus.filtering = byBit
     if (this.alert && !this.alert.work) this.dismiss(true)
+    const resume = this.phone && this.phone.engaged ? this.resumeTask() : ''
     if (this.phone) this.closePhone()
     this.focus.offerUntil = 0
-    this.pulse('quiet', byBit ? 'Bit blocked a ping · Work only 18s' : 'Work only · 18s')
+    this.pulse(
+      'quiet',
+      byBit ? 'Bit blocked a ping · Work only 18s' : resume ? 'Quiet 18s · ' + resume : 'Work only · 18s',
+    )
     return true
   }
   dismiss(filtered = false) {
@@ -354,6 +367,28 @@ export class Shift {
     if (engaged && !this.cooldown && !this.focus.armed && !this.focus.blocks && this.focus.plan)
       this.focus.offerUntil = this.t + 5.2
   }
+  // Read the live board on return. Bit or the thief can change the next
+  // objective while the phone is open.
+  resumeTask() {
+    const b = this.board
+    if (this.panel === 0) {
+      if (b.wire === null) return b.links.length + '/3 cables linked'
+      const label = b.codes ? b.codes[b.wire].toString(2).padStart(4, '0') : 'ABC'[b.wire]
+      return 'Cable ' + label + ' selected'
+    }
+    if (this.panel === 1) return this.power + (b.revealed ? '/' + b.watts : '') + ' kW set'
+    if (this.panel === 2) return 'Lock pump ' + (b.pumps + 1) + ' of ' + b.need
+    if (this.panel === 3) {
+      const r = this.rack
+      return r.ready ? 'Install server ' + (r.mounted + 1) : r.load + '/' + r.target + ' GB fitted'
+    }
+    if (this.thief) return this.thief.stolen ? 'Recover ' + this.thief.gb + ' GB' : 'Catch the RAM thief'
+    if (this.serial === 3) {
+      if (this.task) return 'Meet Bit at Uplink'
+      return this.rack.mounted === 2 ? 'Send the backup' : 'Install server ' + (this.rack.mounted + 1)
+    }
+    return 'Head to ' + jobs[this.serial]
+  }
   closePhone() {
     if (!this.phone) return
     const elapsed = this.t - this.phone.started
@@ -372,8 +407,8 @@ export class Shift {
         ? this.opened === (this.openedAtRound || 0)
           ? 'Resisted · quiet bonus intact'
           : 'Resisted · back to work'
-        : elapsed >= 2
-          ? 'Back to work · ' + elapsed.toFixed(1) + 's on phone'
+        : elapsed >= 1
+          ? elapsed.toFixed(1) + 's away · ' + this.resumeTask()
           : '',
     )
   }
@@ -544,7 +579,7 @@ export class Shift {
     if (this.panel === i) this.panel = -1
     this.total++
     if (!remote) this.planner.observe(i)
-    if (i === 2) this.heat = Math.max(23, this.heat - 24)
+    if (i === 2) this.heat = Math.max(23, this.heat - pumpDrop)
     if (i === 1) this.battery = 100
     this.combos++
     this.bestCombo = Math.max(this.combos, this.bestCombo)
@@ -565,7 +600,19 @@ export class Shift {
       this.pulse('siren', 'RAM thief! Follow the red arrows · E to catch')
     }
   }
-  dispatch(id, idea = this.planner.recommend(this)) {
+  applyPlan(helper) {
+    if (this.phone || this.hunting) return false
+    const plan = this.planner.compare(this)?.options.find((p) => p.helper === helper)
+    if (!plan) return false
+    if (helper < 0) {
+      this.order = plan.order.slice()
+      this.selectNext()
+    } else if (!this.dispatch(helper, plan)) return false
+    // Returning to the hall leaves partially completed boards intact.
+    if (this.panel !== this.serial) this.panel = -1
+    return true
+  }
+  dispatch(id, idea = this.planner.compare(this)?.options.find((p) => p.helper === id)) {
     if (
       this.task ||
       this.spent ||
@@ -675,12 +722,8 @@ export class Shift {
     this.cooldown = Math.max(0, this.cooldown - dt)
     const hot = this.status[2] !== 2
     const volts = this.status[1] === 2
-    this.heat = clamp(
-      this.heat + dt * ((hot ? 0.77 : 0.088) + (volts && hot ? 0.28 : 0) + this.round * 0.068),
-      22,
-      100,
-    )
-    this.battery = clamp(this.battery + dt * (volts ? 1 : -1.38), 0, 100)
+    this.heat = clamp(this.heat + dt * heatRate(this.round, hot, volts), 22, 100)
+    this.battery = clamp(this.battery + dt * (volts ? 1 : -batteryDrain), 0, 100)
     if (this.left <= 0 || this.heat >= 100 || !this.battery) {
       this.finish(this.left <= 0 ? 'time' : !this.battery ? 'power' : 'heat')
       return
@@ -690,7 +733,7 @@ export class Shift {
     const x = walkable ? input.x || 0 : 0,
       z = walkable ? input.z || 0 : 0
     const mag = Math.hypot(x, z),
-      pace = input.fast ? 6.25 : 4.12
+      pace = input.fast ? 6.25 : walkSpeed
     const amt = (dt * pace) / Math.max(1, mag)
     if (walkable) p.yaw += (input.spin || 0) * 2.21 * dt
     const dx = Math.cos(p.yaw) * x + Math.sin(p.yaw) * z,

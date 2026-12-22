@@ -1,6 +1,7 @@
 import { attachReel, silenceClips } from './clips.js'
 import { patchPanel } from './patch.js'
 import { mouseLook } from './look.js'
+import { routeSheet } from './routes.js'
 import { createScene } from './scene.js'
 import { Shift, modeNames, datestr, jobs } from './shift.js'
 import { clamp, route, waypoint, stations } from './floor.js'
@@ -82,7 +83,8 @@ let tabletHash = '',
   steered = -1,
   suggestion = null,
   reconsider = 0,
-  planState = ''
+  planState = '',
+  preview = null
 const model = new Language(drawRadio)
 const text = (node, value) => {
   const copy = String(value)
@@ -169,6 +171,7 @@ function removeClip() {
   reelPlayer = resumeClip = null
 }
 function sheet(id, html = '') {
+  if (id !== 'plan') preview = null
   mouse.release()
   if (id && !paused) resumeClip = reelPlayer?.pause()
   if (!id && paused && resumeClip) {
@@ -177,6 +180,7 @@ function sheet(id, html = '') {
   }
   if (id) ambience(0)
   paused = id
+  hud.inert = !!id
   clearInput()
   renderTo(overlay, html)
 }
@@ -207,6 +211,7 @@ function start(mode, assisted = false) {
   planState = ''
   reconsider = 0
   el.partner.hidden = true
+  el.partnerTools.hidden = true
   lookAt = null
   lastFoot = pawAt = 0
   lastAlarm = 0
@@ -301,6 +306,33 @@ function face() {
   lookAt = Math.atan2(dest.x - p.x, p.z - dest.z)
 }
 function act(name, button) {
+  if (name === 'routes') {
+    if (!game || paused || game.phone || game.hunting || game.free) return
+    preview = game.planner.compare(game)
+    if (!preview) return
+    if (game.chat) $('#radio input').blur()
+    sheet('plan', routeSheet(game, preview))
+    return
+  }
+  if (paused === 'plan') {
+    if (name === 'exitPlan') sheet('')
+    if (name === 'preview') {
+      play('click')
+      renderTo(overlay, routeSheet(game, preview, Number(button.dataset.duty)))
+      overlay.querySelector('[aria-pressed=true]').focus({ preventScroll: true })
+    }
+    if (name === 'acceptPlan') {
+      const helper = Number(button.dataset.duty)
+      if (game.chat) radio(false)
+      sheet('')
+      if (game.applyPlan(helper)) {
+        planState = ''
+        lookAt = null
+        if (helper < 0) toast('Solo route · ' + jobs[game.serial] + ' first')
+      }
+    }
+    return
+  }
   if (name === 'audio') {
     on = !on
     data.on = on
@@ -364,7 +396,7 @@ function act(name, button) {
     case 'sendBit':
       if (!game.phone && game.panel < 0 && !game.hunting && !game.spent) {
         partner(game, false)
-        if (suggestion) game.dispatch(suggestion.helper, suggestion)
+        if (suggestion && !el.partner.hidden) game.dispatch(suggestion.helper, suggestion)
       }
       break
     case 'pause':
@@ -518,6 +550,17 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (e.target.matches('input:not([type=checkbox])')) return
+  if (paused === 'plan') {
+    if (k === 'KeyV') act('exitPlan')
+    if (
+      k === 'Enter' &&
+      (!e.target.matches('button') || e.target.matches('[data-action=preview][aria-pressed=true]'))
+    ) {
+      e.preventDefault()
+      act('acceptPlan', overlay.querySelector('[data-action=acceptPlan]'))
+    }
+    return
+  }
   if (paused === 'report' && k === 'Enter') {
     if (e.target.matches('button')) return
     e.preventDefault()
@@ -531,6 +574,10 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (game.chat) return
+  if (k === 'KeyV' && !game.phone) {
+    act('routes')
+    return
+  }
   if (k === 'KeyP') {
     act(game.phone ? 'putAway' : 'pocket')
     return
@@ -629,8 +676,10 @@ el.stick.onlostpointercapture = () => {
 function partner(g, active) {
   const button = el.partner,
     task = g.task
-  button.hidden = !!(active || g.hunting || (!task && g.spent))
-  if (button.hidden) {
+  el.partnerTools.hidden = !!(active || g.hunting || (!task && g.spent))
+  el.routes.hidden = !!task
+  button.hidden = el.partnerTools.hidden
+  if (el.partnerTools.hidden) {
     planState = ''
     suggestion = null
     return
@@ -643,9 +692,9 @@ function partner(g, active) {
       suggestion = g.planner.recommend(g)
     }
     const idea = suggestion
-    if (!idea || (idea.solo <= idea.finish && !idea.urgent && !idea.safer)) {
+    if (!idea || !idea.safer) {
+      el.partnerTools.hidden = !idea
       button.hidden = true
-      suggestion = null
       return
     }
     button.disabled = false
