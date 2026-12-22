@@ -326,3 +326,45 @@ nav button {
     right: 6%;
   }
 }
+
+#play .arrow {
+  transition: transform 0.16s ease;
+}
+#play:hover .arrow {
+  transform: translateX(0.18em);
+}
+#honors,
+.badges {
+  display: flex;
+  align-items: center;
+  gap: 1.45em;
+  color: #90a29e;
+  text-transform: uppercase;
+  font-size: 0.86em;
+}
+#honors {
+  position: absolute;
+  bottom: 4.7%;
+  right: 5.2%;
+  font-size: clamp(10px, 0.87vw, 16px);
+}
+.badges {
+  margin: 1.22em 0;
+  justify-content: space-between;
+}
+.earned {
+  color: var(--ice);
+}
+@media (max-aspect-ratio: 1/1) {
+  #honors {
+    left: 8%;
+    right: auto;
+    font-size: clamp(9px, 2.4vw, 14px);
+    bottom: 2%;
+  }
+}
+@media (max-height: 500px) {
+  #honors {
+    display: none;
+  }
+}

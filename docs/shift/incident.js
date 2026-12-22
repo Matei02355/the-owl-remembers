@@ -76,6 +76,7 @@ export class Thief {
     this.stolen = false
     this.side = side
     this.hidden = false
+    this.stride = 0
     this.speed = 2.98
     this.dash = 0
     this.dodges = 0
@@ -168,6 +169,7 @@ export class Thief {
       const d = Math.hypot(dx, dz)
       this.facing = Math.atan2(dx, dz)
       const u = Math.min(1, ((this.dash ? 6.7 : this.speed) * dt) / Math.max(0.0001, d))
+      this.stride += d * u * 4.08
       this.x += dx * u
       this.z += dz * u
       if (u === 1) {

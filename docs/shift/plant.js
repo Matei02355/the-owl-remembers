@@ -75,21 +75,30 @@ export function reflectiveFloor(scene, camera, renderer) {
       mirrorMatrix: { value: new T.Matrix4() },
       fade: { value: 1 },
     },
-    vertexShader: `varying vec2 tile; varying vec4 refl;uniform mat4 mirrorMatrix;
-  void main(){tile=uv*vec2(4.,5.);vec4 world=modelMatrix*vec4(position,1.);refl=mirrorMatrix*world;gl_Position=projectionMatrix*viewMatrix*world;}`,
+    vertexShader: `varying vec2 tile; varying vec2 floorPos; varying vec4 refl;uniform mat4 mirrorMatrix;
+  void main(){tile=uv*vec2(4.,5.);vec4 world=modelMatrix*vec4(position,1.);floorPos=world.xz;refl=mirrorMatrix*world;gl_Position=projectionMatrix*viewMatrix*world;}`,
     fragmentShader: `uniform sampler2D metal;uniform sampler2D reflected;uniform float fade;
-  varying vec2 tile;varying vec4 refl;
+  varying vec2 tile;varying vec2 floorPos;varying vec4 refl;
   void main(){
     vec3 base=texture2D(metal,tile).rgb;
-    vec2 p=refl.xy/refl.w*.5+.5;
+    vec2 d=abs(floorPos);
+    float rail=abs(abs(d.x-4.32)-1.31);
+    float strip=exp(-2.8*rail)*smoothstep(2.4,3.2,d.y)*(1.-smoothstep(8.7,9.3,d.y));
+    vec3 spill=vec3(.015,.23,.25)*strip;
+    vec3 r=vec3(0.);
+    if (fade > .5){
+    vec2 p=refl.xy/max(.001,refl.w)*.5+.5;
     float k=(base.g-.063)*.11;
     p+=vec2(.4*k,k);
-    vec3 r=texture2D(reflected,p).rgb*.25;
+    r=texture2D(reflected,p).rgb*.25;
     for(int i=1;i<=3;i++){
       vec2 s=vec2(.001,.004)*float(i);
       r+=(texture2D(reflected,p+s).rgb+texture2D(reflected,p-s).rgb)*.125;
     }
-    gl_FragColor=vec4((base*vec3(.39,.49,.5)+min(r,vec3(1.3))*.345*fade)*(.7+base.b*3.),1.);
+    }
+    float fresnel=1.-normalize(cameraPosition-vec3(floorPos.x,0.,floorPos.y)).y;
+    vec3 brushed=base*vec3(.24,.38,.48)+spill+min(r,vec3(1.35))*(.21+.23*fresnel);
+    gl_FragColor=vec4(brushed*(.71+base.b*3.),1.);
     #include <colorspace_fragment>
   }`,
   })
@@ -118,43 +127,98 @@ export function reflectiveFloor(scene, camera, renderer) {
     floor.visible = true
   }
 }
-function rackFace() {
+// One high resolution faceplate per bank style. The handles and fibre looms
+// still have depth, but the thousands of individual drive LEDs cost one plane.
+function rackFace(accent) {
   const g = new T.Group()
   box(g, ink, 0, 2.095, 0, 1.55, 4.19, 0.67)
   for (const x of [-0.76, 0.76]) {
     box(g, alloy, x, 2.13, 0.345, 0.051, 4.13, 0.047)
     box(g, black, x * 0.931, 2.13, 0.39, 0.066, 4.11, 0.115)
+    box(g, '!' + accent, x * 0.93, 3.81, 0.451, 0.032, 0.49, 0.017)
   }
+  const faceplate = texture(
+    (c, w, h) => {
+      c.fillStyle = '#061115'
+      c.fillRect(0, 0, w, h)
+      c.font = '18px Mono'
+      for (let row = 0; row < 17; row++) {
+        const y = row * 80
+        const color = row % 4 === 0 ? accent : '#70ffd4'
+        c.fillStyle = row % 4 === 0 ? '#33444b' : '#1b292e'
+        c.fillRect(1, y + 2, w - 2, 76)
+        c.fillStyle = '#52656a'
+        c.fillRect(1, y + 2, w - 2, 2)
+        c.fillStyle = '#a1b3ac'
+        c.fillText(String(17 - row).padStart(2, '0'), 20, y + 48)
+        for (let j = 0; j < 8; j++) {
+          const x = 56 + j * 51
+          c.fillStyle = '#030a0c'
+          c.fillRect(x, y + 9, 51, 62)
+          c.fillStyle = '#23343a'
+          c.fillRect(x + 3, y + 12, 44, 55)
+          c.fillStyle = '#526366'
+          c.fillRect(x + 3, y + 12, 44, 2)
+          c.fillStyle = '#0a161c'
+          for (let l = 0; l < 3; l++) c.fillRect(x + 9, y + 40 + l * 7, 31, 4)
+          c.fillStyle = random() < 0.39 ? '#0b191d' : random() < 0.14 ? '#ff9b40' : color
+          c.shadowBlur = 10
+          c.shadowColor = c.fillStyle
+          c.fillRect(x + 11, y + 23, 24, 7)
+          c.shadowBlur = 0
+        }
+        c.fillStyle = color
+        c.fillRect(482, y + 21, 10, 10)
+        c.fillStyle = '#071015'
+        c.fillRect(482, y + 43, 10, 18)
+      }
+    },
+    512,
+    1360,
+  )
   for (let i = 0; i < 17; i++) {
     const y = 0.365 + i * 0.211
-    box(g, i % 3 === 0 ? '#344146' : '#263239', 0, y, 0.36, 1.331, 0.19, 0.075)
-    box(g, black, 0.038, y, 0.401, 1.05, 0.132, 0.029)
-    for (let j = 0; j < 9; j++) {
-      box(g, '#283035', -0.432 + j * 0.113, y, 0.422, 0.079, 0.11, 0.015)
-      if (random() > 0.42)
-        box(
-          g,
-          random() > 0.14 ? '!#72edc2' : '!#ff9748',
-          -0.432 + j * 0.113,
-          y + 0.026,
-          0.433,
-          0.048,
-          0.013,
-          0.008,
-        )
-    }
-    for (const x of [-0.603, 0.6]) {
-      box(g, steel, x, y, 0.423, 0.04, 0.113, 0.046)
-      box(g, i % 5 ? '!#70b5d3' : '!#e59437', x + 0.033, y, 0.426, 0.018, 0.02, 0.018)
-    }
+    for (const d of [-1, 1]) box(g, steel, d * 0.66, y, 0.426, 0.029, 0.135, 0.064)
   }
   box(g, black, 0, 3.98, 0.401, 1.34, 0.33, 0.109)
   for (let n = 0; n < 19; n++) box(g, alloy, -0.59 + n * 0.065, 3.963, 0.47, 0.045, 0.211, 0.024)
   box(g, orange, -0.62, 3.96, 0.5, 0.13, 0.24, 0.02)
-  return bake(g)
+  const d = accent === '#73efff' ? 1 : -1
+  for (let i = 0; i < 3; i++) {
+    const x = (0.26 - 0.16 * i) * d,
+      y = 3.53 - 0.211 * i,
+      end = 1.42 - 0.211 * i
+    const spine = d * (0.56 + 0.042 * i)
+    const col = i === 0 ? '#ff7821' : i === 1 ? '#097996' : accent
+    tube(
+      g,
+      col,
+      [
+        [x, y, 0.43],
+        [x + 0.04 * d, y - 0.05, 0.56],
+        [spine, y - 0.43, 0.55],
+        [spine, 2.1, 0.52],
+        [spine, end - 0.07, 0.54],
+        [x, end - 0.25, 0.57],
+        [x - 0.16 * d, end, 0.43],
+      ],
+      0.017,
+    )
+    for (const [a, b] of [
+      [x, y],
+      [x - 0.16 * d, end],
+    ]) {
+      box(g, black, a, b, 0.448, 0.122, 0.088, 0.08)
+      box(g, '!' + col, a, b + 0.039, 0.477, 0.076, 0.02, 0.018)
+    }
+  }
+  for (const y of [1.73, 2.53]) box(g, ink, d * 0.6, y, 0.53, 0.157, 0.052, 0.091)
+  bake(g)
+  sign(g, faceplate, 0, 2.053, 0.418, 1.32, 3.588)
+  return g
 }
 function serverBanks(scene, rig) {
-  const panels = [rackFace(), rackFace()]
+  const panels = [rackFace('#73efff'), rackFace('#ffad56')]
   const leds = []
   for (const [idx, b] of racks.entries()) {
     shade(scene, b.x, 0.014, b.z, 6.1, 11, 1)
@@ -166,7 +230,16 @@ function serverBanks(scene, rig) {
         const q = panels[(idx + i) % 2].clone()
         q.position.x = -2.4 + 1.6 * i
         face.add(q)
-        const l = glow(face, '#69dfd1', q.position.x + 0.18, 1.26 + random() * 1.8, 0.51, 0.73, 0.11)
+        const l = glow(
+          face,
+          (idx + i) % 2 ? '#ff8b38' : '#34deff',
+          q.position.x + 0.18,
+          1.26 + random() * 1.8,
+          0.51,
+          1.17,
+          0.19,
+        )
+        l.scale.y = 0.39
         leds.push(l)
       }
       box(rig, steel, b.x + (k * b.w) / 2, 4.35, b.z, 0.065, 0.09, b.d)
@@ -206,7 +279,7 @@ function serverBanks(scene, rig) {
       )
   }
   return (t) =>
-    leds.forEach((g, i) => (g.material.opacity = 0.09 + 0.16 * Math.max(0, Math.sin(t * 5 + i * 29))))
+    leds.forEach((g, i) => (g.material.opacity = 0.11 + 0.31 * Math.max(0, Math.sin(t * 4 + i * 29))))
 }
 function industrialShell(scene, s) {
   box(s, black, 0, 6.28, 0, 22.4, 0.4, 26)
@@ -301,6 +374,7 @@ function industrialShell(scene, s) {
 }
 function servicePoint(scene, a) {
   const p = group(scene, a.x, 0, a.z)
+  const rotors = []
   p.rotation.y = a.yaw
   const c = a.color,
     frame = group(p)
@@ -321,10 +395,23 @@ function servicePoint(scene, a) {
       cylinder(f, black, 0, 0, 0.03, 0.456, 0.15, 28).rotation.x = Math.PI / 2
       ring(f, steel, 0, 0, 0.105, 0.432, 0.034)
       ring(f, '!' + c, 0, 0, 0.138, 0.371, 0.011)
+      const rotor = group(p, k * 1.341, 1.946, 0.223)
       for (let i = 0; i < 8; i++) {
         const angle = (i * Math.PI) / 4
-        box(f, alloy, 0.2 * Math.sin(angle), 0.2 * Math.cos(angle), 0.125, 0.125, 0.31, 0.033).rotation.z =
-          0.26 - angle
+        box(
+          rotor,
+          i % 2 ? alloy : '#62737a',
+          0.2 * Math.sin(angle),
+          0.2 * Math.cos(angle),
+          0.125,
+          0.125,
+          0.31,
+          0.033,
+        ).rotation.z = 0.26 - angle
+      }
+      rotors.push(bake(rotor))
+      for (let j = -2; j <= 2; j++) {
+        box(f, ink, 0, j * 0.126, 0.18, Math.sqrt(0.406 ** 2 - (j * 0.126) ** 2) * 2, 0.012, 0.018)
       }
       cylinder(f, steel, 0, 0, 0.143, 0.09, 0.094).rotation.x = Math.PI / 2
     } else {
@@ -365,10 +452,19 @@ function servicePoint(scene, a) {
   const lamp = glow(p, c, 0, 3.988, 0.36, 5, 0.57)
   shade(p, 0, 0.017, 0.842, 4.2, 2.81, 0.42, c, true)
   const led = box(p, '!' + c, 0, 1.518, 0.57, 1.29, 0.04, 0.03)
-  let prev
+  let prev,
+    last = 0,
+    speed = 0
   return (t, status, s) => {
+    const dt = Math.min(0.09, t - last)
+    last = t
+    speed += ((status === 2 ? 10 : status === 3 ? 4 : 0.34) - speed) * dt * 3
+    rotors.forEach((v, i) => {
+      v.rotation.z += dt * speed * (i ? -1 : 1)
+    })
+    lamp.material.color.set(status === 2 ? '#64ffa9' : c)
     if (servers) servers(t, s)
-    lamp.material.opacity = status === 1 ? 0.79 + 0.21 * Math.sin(t * 6) : 0.23
+    lamp.material.opacity = status === 1 ? 0.74 + 0.21 * Math.sin(t * 4) : status === 2 ? 0.71 : 0.32
     led.visible = !servers && status === 1 && Math.sin(t * 6) > 0
     if (prev === status) return
     prev = status

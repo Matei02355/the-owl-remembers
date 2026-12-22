@@ -99,7 +99,7 @@ export function makeBandit(scene) {
     const p = g.player,
       running = !!a.path.length && !a.hidden,
       t = g.t
-    const phase = t * (a.dash ? 22 : a.stolen ? 15 : 12)
+    const phase = a.stride
     const bounce = running ? Math.abs(Math.cos(phase)) * 0.086 : Math.sin(t * 5) * 0.016
     const turn = Math.atan2(p.x - a.x, p.z - a.z)
     const dir = running ? a.facing : turn
@@ -125,6 +125,7 @@ export function makeBandit(scene) {
       hip.position.y = 0.47 + bounce * 0.88
       arm.rotation.x = (a.stolen ? -1.31 : running ? -k * Math.sin(phase) * 0.92 : -0.44) - tuck * 0.77
     }
+    badge.material.opacity = a.dash > 0.36 ? 0.44 : 0.16 + 0.06 * Math.sin(t * 7)
     red.material.opacity = 0.55 + 0.19 * Math.sin(t * 6)
     shadow.material.opacity = 0.87 - bounce
   }

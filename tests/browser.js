@@ -117,6 +117,11 @@ try {
   await page.mouse.click(686, 481)
   await until('.bench', 'Patch')
   await mouseOff()
+  const lead = $('.board > div:first-child .port').first()
+  const socket = $('.board > div:nth-child(2) .port').filter({ hasText: 'A' })
+  await lead.dragTo(socket)
+  await until('.machineFoot', '1/3 connected')
+  await $('.board .fitted').waitFor({ state: 'attached' })
   console.log('Mouse look, free cursor, drag, arrow keys and station interaction passed')
   await page.close()
   page = await open()
@@ -127,11 +132,14 @@ try {
   await click('.guide .primary')
   await click('#play')
   await shot('start')
+  await until('#command', 'Send Bit')
+  await until('#planInfo', 'faster')
   await page.keyboard.down('w')
   await until('#pings', 'Night crew')
   await page.keyboard.up('w')
   await press('f')
   await until('.bubble', 'radians')
+  await shot('crew')
   await press('f')
   await press('f')
   await until('.reel', 'smoke')
@@ -152,6 +160,11 @@ try {
   await press('Escape')
   await press('Escape')
   await until('.sheet', 'Shift paused')
+  await act('music')
+  await until('.settings [data-action=music]', 'Off')
+  await act('music')
+  await until('.settings [data-action=music]', 'On')
+  await shot('pause')
   const time = await $('#time').textContent()
   await page.waitForTimeout(1200)
   assert.equal(await $('#time').textContent(), time)
@@ -162,6 +175,8 @@ try {
   await until('.bench', 'Patch')
   await press('t')
   assert.equal(await $('#radio input').inputValue(), '')
+  await until('.strategy', 'Solo')
+  await shot('strategy')
   await act('free')
   await until('#thread', 'SmolLM2')
   await act('commands')
@@ -186,6 +201,7 @@ try {
   await go('Cooling')
   await press('e')
   await until('.bench', 'Start the pumps')
+  await until('#pressure', 'PSI')
   await shot('cooling')
   for (let i = 0; i < 8; i++) {
     if (!(await $('#needle').count())) break
@@ -254,6 +270,7 @@ try {
   await shot('installed')
   await press('e')
   await until('.sheet', 'Backup sent')
+  assert.equal(await $('.badges span').count(), 3)
   await shot('report')
   if (process.env.RECOVERY) {
     await until('.receipt', 'RAM recovered')
@@ -264,8 +281,13 @@ try {
   )
   await act('retry')
   await until('#goal', 'Patch')
+  await $('#partner').waitFor()
+  await press('b')
+  await until('#planInfo', 'Flying')
+  await shot('dispatch')
   await press('Escape')
   await act('menu')
+  await shot('personal-best')
   for (const mode of ['daily', 'endless']) {
     await click('[data-start="' + mode + '"]')
     await until('#eyebrow', mode === 'daily' ? 'Daily' : 'Overtime')
@@ -356,7 +378,30 @@ try {
     await $('.port').first().tap()
     await $('.board>div:nth-child(2) .port').filter({ hasText: 'A' }).tap()
     await until('.machineFoot', '1/3 connected')
-    console.log('Emulated phone swipe, joystick travel and touch patching passed')
+    const from = await $('.board > div:first-child .port').nth(1).boundingBox()
+    const to = await $('.board>div:nth-child(2) .port').filter({ hasText: 'B' }).boundingBox()
+    const finger = (type, fraction) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          type === 'touchEnd'
+            ? []
+            : [
+                {
+                  x: from.x + from.width / 2 + (to.x - from.x) * fraction,
+                  y: from.y + from.height / 2 + (to.y - from.y) * fraction,
+                  id: 2,
+                },
+              ],
+      })
+    await finger('touchStart', 0)
+    await finger('touchMove', 0.44)
+    await finger('touchMove', 1)
+    await finger('touchEnd', 1)
+    await until('.machineFoot', '2/3 connected')
+    await shot('touch-drag')
+    await cdp.detach()
+    console.log('Emulated phone swipe, joystick travel, touch patching and cable drag passed')
   } else {
     await $('#stick').tap({ position: { x: pad.width * 0.5, y: pad.height * 0.16 } })
     console.log('Touch radio, Quiet and joystick tap passed')

@@ -1,4 +1,6 @@
 import { distance, route, waypoint, stations } from './floor.js'
+export const travelSpeed = 3.9,
+  repairDuration = 4.25
 const typical = [6, 5, 4.2]
 function length(a, b) {
   let x = 0
@@ -20,10 +22,10 @@ function orders(ids) {
 export class Planner {
   constructor(saved) {
     this.seconds = typical.map((s, i) =>
-      Number.isFinite(saved?.seconds?.[i]) ? Math.min(40, Math.max(0.7, saved.seconds[i])) : s
+      Number.isFinite(saved?.seconds?.[i]) ? Math.min(40, Math.max(0.7, saved.seconds[i])) : s,
     )
     this.count = typical.map((_, i) =>
-      Number.isSafeInteger(saved?.count?.[i]) && saved.count[i] > 0 ? saved.count[i] : 0
+      Number.isSafeInteger(saved?.count?.[i]) && saved.count[i] > 0 ? saved.count[i] : 0,
     )
     this.elapsed = [0, 0, 0]
   }
@@ -42,10 +44,10 @@ export class Planner {
     const pending = [0, 1, 2].filter((i) => g.status[i] === 1)
     if (g.spent || !pending.length) return null
     let chosen = null,
-      alone = 0
+      alone = null
     const from = sites.map((p) => length(g.player, p) / 4.12)
     for (const helper of [-1, ...pending]) {
-      const remote = helper < 0 ? 0 : length(g.bot, sites[helper]) / 3.9 + 4.25
+      const remote = helper < 0 ? 0 : length(g.bot, sites[helper]) / travelSpeed + repairDuration
       for (const order of orders(pending.filter((i) => i !== helper))) {
         const ends = [0, 0, 0]
         let time = 0,
@@ -63,11 +65,14 @@ export class Planner {
         const heatRisk = Math.max(0, ends[2] - (100 - g.heat) / 1.05)
         const cost = finish + 10 * (heatRisk + batteryRisk)
         if (helper === -1) {
-          if (!alone || cost < alone) alone = cost
+          if (!alone || cost < alone.cost) alone = { finish, cost }
         } else if (!chosen || cost < chosen.cost) chosen = { helper, order, finish, cost }
       }
     }
-    chosen.gain = Math.max(0, Math.round(alone - chosen.cost))
+    // Shutdown penalties rank routes. They are never seconds of work saved.
+    chosen.safer = chosen.cost < alone.cost
+    chosen.solo = alone.finish
+    chosen.gain = Math.max(0, Math.round(alone.finish - chosen.finish))
     chosen.urgent = (chosen.helper === 1 && g.battery < 27) || (chosen.helper === 2 && g.heat > 78)
     return chosen
   }

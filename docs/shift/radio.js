@@ -23,7 +23,7 @@ export function reason(g, p) {
   const id = p.helper,
     learned = g.planner.count[id]
   return (
-    'I’d take ' +
+    'I have one repair charge. I’d take ' +
     jobs[id] +
     '. ' +
     (learned ? 'Your repairs there average about ' : 'My first estimate is ') +
@@ -174,7 +174,9 @@ export function answer(raw, g) {
       ' is ' +
       Math.ceil(distance(g.player, stations[id])) +
       ' m away. Follow the floor arrows. ' +
-      hints[id]
+      (id === 0 && g.board.codes
+        ? 'Patch each four-bit number to its decimal value. The bits are worth 8, 4, 2 and 1.'
+        : hints[id])
     )
   }
   if (matches(s, 'hi|hello|sup|hey|yo|salut|oi|morning'))
@@ -187,7 +189,7 @@ export function answer(raw, g) {
     return (
       Math.ceil(g.heat) +
       '°C, battery ' +
-      Math.floor(g.battery) +
+      Math.ceil(g.battery) +
       '%. ' +
       Math.ceil(g.left) +
       ' seconds left. ' +
@@ -201,6 +203,34 @@ export function answer(raw, g) {
     return 'Q filters personal pings for 18 seconds. Ops messages can cool the core. Opening your own phone leaves the clock running.'
   if (matches(s, 'joke|funny')) return 'I tried to quit this job. They put me on standby.'
   if (matches(s, 'help|how|where|next|route|hint|what now|what should i do|what do i do|objective')) {
+    if (g.panel === 0) {
+      const b = g.board
+      const next = b.wire ?? [0, 1, 2].find((i) => !b.links.includes(i))
+      if (b.codes)
+        return (
+          b.codes[next].toString(2).padStart(4, '0') +
+          ' in binary is ' +
+          b.codes[next] +
+          ' in decimal. Count 8, 4, 2 and 1 from left to right, adding the positions with a 1.'
+        )
+      return (
+        'Patch ' +
+        'ABC'[next] +
+        ' from jack ' +
+        (next + 1) +
+        ' to jack ' +
+        (4 + b.pool.indexOf(next)) +
+        '. Drag the cable or tap each end.'
+      )
+    }
+    if (g.panel === 2)
+      return (
+        'Lock the pressure between ' +
+        Math.ceil(100 * (g.window - g.board.span)) +
+        ' and ' +
+        Math.floor(100 * (g.window + g.board.span)) +
+        ' PSI. Use Space as the needle crosses the band.'
+      )
     if (g.panel === 1)
       return (
         'The target is ' +

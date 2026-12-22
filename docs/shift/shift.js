@@ -1,6 +1,6 @@
 import { Loops } from './loops.js'
 import { Rack, Thief } from './incident.js'
-import { Planner } from './dispatch.js'
+import { Planner, travelSpeed, repairDuration } from './dispatch.js'
 import { clamp, walk, rand, distance, stations, waypoint, route } from './floor.js'
 export const modeNames = { shift: 'Night shift', daily: 'Daily run', endless: 'Overtime' }
 export const sources = ['Group chat', 'Clips', 'Arcade']
@@ -56,6 +56,7 @@ function makeBoard(rng, round, daily) {
   const watts = weights.reduce((a, b, i) => a + (pattern & (1 << i) ? b : 0), 0)
   return {
     pool,
+    codes: daily || round > 0 ? shuffle([3, 5, 6, 7, 9, 10, 11, 12, 13, 14], rng).slice(0, 3) : null,
     links: [],
     wire: null,
     weights,
@@ -89,8 +90,8 @@ export class Shift {
     this.signal = signal
     this.total = 0
     this.round = 0
-    this.player = { x: 0, z: 7.55, yaw: 0, pitch: -0.032, speed: 0, step: 0 }
-    this.bot = { x: 1.55, z: 5.7 }
+    this.player = { x: 0, z: 7.55, yaw: 0, pitch: -0.032, speed: 0, step: 0, sprint: 0 }
+    this.bot = { x: 1.37, z: 5.4 }
     this.done = null
     this.t = 0
     this.started = false
@@ -136,6 +137,7 @@ export class Shift {
     this.board = makeBoard(this.rng, this.round, this.daily)
     this.serial = this.order[0]
     this.rack = new Rack(this.rng)
+    this.shiftMarks = { opens: this.opened, errors: this.mistakes, saves: this.saved }
     this.thief = null
     this.secured = false
   }
@@ -221,7 +223,9 @@ export class Shift {
       index = work ? 3 : this.feed.choose(ctx)
     // An ignored preview can take over the screen. Quiet and the dismiss
     // control prevent that. Never force a work alert or an in-flight install.
-    const auto = !work && this.t >= this.nextPull ? (this.pulls % 3 === 1 ? 'game' : 'clip') : null
+    // Sample both takeovers, then favour the distraction the feed picked.
+    const stack = this.pulls < 2 ? this.pulls === 1 : index === 2 || (index === 0 && this.pulls % 2 === 1)
+    const auto = !work && this.t >= this.nextPull ? (stack ? 'game' : 'clip') : null
     if (auto) this.nextPull = this.t + 15
     this.alert = { work, index, ctx, at: this.t, n: this.sent++, auto }
     if (!work) {
@@ -279,6 +283,8 @@ export class Shift {
       blocks: [{ x: 32, w: 36 }],
       x: 0,
       dir: 1,
+      perfect: 0,
+      offcut: null,
       over: false,
       direction: 0,
     }
@@ -333,11 +339,24 @@ export class Shift {
         p.over = false
         p.blocks = [{ x: 32, w: 36 }]
         p.x = 0
+        p.dir = 1
+        p.perfect = 0
+        p.offcut = null
         return
       }
-      const last = p.blocks.at(-1),
-        x = Math.max(p.x, last.x)
-      const w = Math.min(p.x + last.w, last.x + last.w) - x
+      const last = p.blocks.at(-1)
+      const delta = p.x - last.x
+      const exact = Math.abs(delta) <= Math.min(1.7, last.w * 0.24)
+      const x = exact ? last.x : Math.max(p.x, last.x)
+      const w = exact ? last.w : last.w - Math.abs(delta)
+      p.perfect = exact ? p.perfect + 1 : 0
+      p.offcut = exact
+        ? null
+        : {
+            x: w < 1 ? p.x : delta < 0 ? p.x : last.x + last.w,
+            w: w < 1 ? last.w : Math.abs(delta),
+            dir: Math.sign(delta),
+          }
       if (w < 1) {
         p.over = true
         this.pulse('wrong')
@@ -350,7 +369,7 @@ export class Shift {
         this.high = p.blocks.length - 1
         this.points += 25
       }
-      this.pulse('click')
+      this.pulse(exact ? 'perfect' : 'drop')
     } else if (p.screen === 'clip') this.swipe(1)
     else {
       p.count++
@@ -413,11 +432,11 @@ export class Shift {
     this.pulse('rail')
     return true
   }
-  error() {
+  error(why) {
     this.mistakes++
     this.combos = 0
     this.heat += 3
-    this.pulse('wrong', 'Misfire · +3°C')
+    this.pulse('wrong', why + ' · +3°C')
     if (this.heat >= 100) this.finish('heat')
   }
   solve(value) {
@@ -437,7 +456,7 @@ export class Shift {
       const match = b.pool[value - 3]
       if (b.wire === null || b.links.includes(match)) return
       if (b.wire !== match) {
-        this.error()
+        this.error(b.codes ? 'Signal mismatch · check the bits' : 'Wrong port · find ' + 'ABC'[b.wire])
         return
       }
       b.links.push(match)
@@ -449,20 +468,20 @@ export class Shift {
     } else if (this.panel === 1) {
       if (!Number.isInteger(value) || value < 0 || value > 3) return
       b.load ^= 1 << value
+      this.pulse('breaker')
       if (this.power > b.watts) {
+        const over = this.power - b.watts
         b.load = 0
-        this.error()
+        this.error('Tripped · ' + over + ' kW over')
         return
       }
-      if (this.power !== b.watts) {
-        this.pulse('click')
-        return
-      }
+      if (this.power !== b.watts) return
     } else {
       if (Math.abs(b.gauge - this.window) > b.span) {
-        this.error()
+        this.error('Pressure too ' + (b.gauge < this.window ? 'low' : 'high'))
         return
       }
+      this.pulse('valve')
       b.pumps++
       if (b.pumps < b.need) {
         this.pulse('connect')
@@ -474,6 +493,7 @@ export class Shift {
   }
   complete(i, remote) {
     this.status[i] = 2
+    this.justFixed = { id: i, at: this.t }
     if (this.panel === i) this.panel = -1
     this.total++
     if (!remote) this.planner.observe(i)
@@ -481,23 +501,42 @@ export class Shift {
     if (i === 1) this.battery = 100
     this.combos++
     this.bestCombo = Math.max(this.combos, this.bestCombo)
-    this.points += remote ? 180 : 300 + 50 * (this.combos - 1)
+    const score = remote ? 180 : 300 + 50 * (this.combos - 1)
+    this.points += score
     if (this.serial === i || this.status.slice(0, 3).every((n) => n === 2)) this.selectNext()
     this.pulse(
       'win',
-      (remote ? 'Bit fixed ' : '') + jobs[i] + (remote ? '' : ' online') + (i === 2 ? ' · −24°C' : ''),
+      (remote ? 'Bit fixed ' : '') +
+        jobs[i] +
+        (remote ? '' : ' online') +
+        (i === 2 ? ' · −24°C' : '') +
+        ' · +' +
+        score,
     )
     if (this.amount === 2 && !this.secured && !this.thief) {
       this.thief = new Thief(this.player.x > 0 ? -1 : 1, this.rack)
       this.pulse('siren', 'RAM thief! Follow the red arrows · E to catch')
     }
   }
-  dispatch(id) {
-    if (this.task || this.spent || this.status[id] !== 1 || id === 3 || this.done) return false
-    const idea = this.planner.recommend(this)
+  dispatch(id, idea = this.planner.recommend(this)) {
+    if (
+      this.task ||
+      this.spent ||
+      this.status[id] !== 1 ||
+      !Number.isInteger(id) ||
+      id === 3 ||
+      this.done ||
+      this.phone
+    )
+      return false
     if (idea?.helper === id) this.order = [...idea.order, id]
     this.spent = true
-    this.task = { id, path: route(this.bot, waypoint(stations[id])), time: 4.25 }
+    const path = route(this.bot, waypoint(stations[id]))
+    const eta = path.reduce(
+      (n, point, i) => n + distance(i ? path[i - 1] : this.bot, point) / travelSpeed,
+      repairDuration,
+    )
+    this.task = { id, path, time: repairDuration, eta, duration: eta }
     if (this.panel === id) this.panel = -1
     this.status[id] = 3
     this.selectNext()
@@ -507,6 +546,7 @@ export class Shift {
   updateBot(dt) {
     const b = this.bot,
       job = this.task
+    if (job) job.eta = Math.max(0, job.eta - dt)
     let spot = job?.path[0]
     if (job && !spot) {
       job.time -= dt
@@ -522,10 +562,10 @@ export class Shift {
       spot = route(b, p)[0]
     }
     const d = distance(b, spot),
-      u = Math.min(1, (dt * (job ? 3.9 : 3.3)) / Math.max(0.001, d))
+      u = Math.min(1, (dt * (job ? travelSpeed : 3.3)) / Math.max(0.001, d))
     b.x += (spot.x - b.x) * u
     b.z += (spot.z - b.z) * u
-    if (job && d < 0.09) job.path.shift()
+    if (job && u === 1) job.path.shift()
   }
   upload() {
     if (
@@ -540,6 +580,10 @@ export class Shift {
     )
       return false
     this.round++
+    const m = this.shiftMarks
+    this.marks = [this.opened === m.opens, this.mistakes === m.errors, this.saved > m.saves].map(
+      (ok, i) => !!(ok || this.marks?.[i]),
+    )
     this.points += 400 + Math.ceil(this.left) * 5 + (this.opened === (this.openedAtRound || 0) ? 250 : 0)
     if (!this.endless) {
       this.finish('win')
@@ -605,6 +649,7 @@ export class Shift {
       dz = Math.sin(p.yaw) * x - Math.cos(p.yaw) * z
     if (mag) walk(p, dx * amt, dz * amt)
     p.speed += (Math.min(1, mag) - p.speed) * Math.min(1, dt * 11)
+    p.sprint += (Number(!!input.fast && !!mag) - p.sprint) * Math.min(1, dt * 9)
     p.step += dt * pace * 2.39 * p.speed
     this.updateBot(dt)
     const b = this.board

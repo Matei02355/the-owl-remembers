@@ -9,11 +9,13 @@ I sit down to finish one task, the group chat lights up and a quick reply become
 ## First shift
 
 1. Walk down the center aisle to Network. If you leave the first notification alone, **Loops** opens and a video starts playing. Later, **Stack** can pull you into a block game. You have to close the phone yourself. Changing apps, reading comments and scrolling all cost real shift time. The raccoon keeps moving.
-2. Put the phone away. Ask Bit **“What distracts me?”** and **“Best plan?”**. Give the drone one repair with **“Fix power”**, or do everything yourself for more points. Connect matching letters, meet the DC load in kilowatts and time the cooling pumps. **Show kW** checks your math.
+2. Put the phone away. Press **B** to send Bit on the recommended repair, or use **T** to ask **“Best plan?”** or **“What distracts me?”**. You can also name a job with **“Fix power”**. Do everything yourself for more points. Drag cables between matching letters, meet the DC load in kilowatts and time the cooling pumps. **Show kW** checks your math.
 3. After the second repair, a **RAM thief** heads for Rack 04. Follow the red arrows and sprint with **Shift + W**. He feints when you approach. Stay close through the dodge, face him and press **E** as soon as the prompt appears. Intercept him for 250 points. If he steals the stick, he keeps circling the cabinets. Cut him off at a turn or catch him resting for 100 points.
 4. Finish all three repairs and approach **04 Uplink**. Select two sticks that add up to the exact memory requirement and install the CAD server. Repeat for the build server. Each stick can be used once. Ask Bit **“Install servers”** for help. Send the lab backup at the same station.
 
 On your next attempt, try **Quiet**. Personal pings are filtered for 18 seconds and the cooling crew can still reach you. Accepting a coolant offer takes 12 °C off the core. An automatic interruption gives 2.3 seconds of warning. Dismiss the banner with × or close the phone within 3 seconds of it opening, before engaging. Avoid voluntary opens and resist every takeover for a 250-point bonus per completed backup. Your score also reflects speed and consecutive clean repairs.
+
+A completed backup can earn three badges. **Focus** requires no voluntary phone opens or engaged takeovers. **Precision** rewards zero repair errors. **Security** means you stopped the thief before the theft. Badges and personal bests carry over on this browser.
 
 ## Controls
 
@@ -26,7 +28,8 @@ On your next attempt, try **Quiet**. Personal pings are filtered for 18 seconds 
 | Toggle automatic steering | R then walk forward | Guide and push the stick up |
 | Use a station, catch the thief or send backup | E, click the prompt or left-click during mouse look | Tap the prompt |
 | Select RAM and install each machine | 1–6 then Space | Tap two sticks, then Install server |
-| Patch cables | 1–3 on the left, 4–6 on the right, or click | Tap matching letters |
+| Send Bit on the suggested repair | B or click Send Bit | Tap Send Bit |
+| Patch cables | Drag either direction, click left then right, or use 1–3 then 4–6 | Drag or tap the two jacks |
 | Power switches | 1–4 or click | Tap to match the required kW |
 | Lock the pressure | Space or click | Tap while the needle is green |
 | Quiet / open alert / radio | Q / F / T | Quiet / alert / Bit chat |
@@ -36,18 +39,19 @@ On your next attempt, try **Quiet**. Personal pings are filtered for 18 seconds 
 | Save clips and revisit | Bookmark then Saved | Same controls |
 | View or write comments | Speech bubble, type and press Enter | Bubble, type and tap send |
 | Switch apps | Choose Chat, Loops or Stack | Tap the same controls |
+| Drop a block in Stack | F or Space | Drop block |
 | Put away, close or pause | Escape | Put away, close or pause button |
 
-The gold arrows lead to your station. Red arrows lead to the thief. Looking around at spawn leaves the countdown untouched. Mouse look uses pointer lock when available. If the browser blocks it, the camera follows the mouse within the hall window. Opening a station, the phone or the radio releases the cursor. Click the hall to resume.
+The handheld map on wider screens points north toward Network. Its white arrow turns with you. The gold arrows lead to your station. Red arrows lead to the thief. Looking around at spawn leaves the countdown untouched. Mouse look uses pointer lock when available. If the browser blocks it, the camera follows the mouse within the hall window. Opening a station, the phone or the radio releases the cursor. Click the hall to resume. The pause menu lets you adjust look sensitivity, music, sound and effects. The music picks up during a pursuit, and the thief’s footsteps follow his position.
 
 Loops plays 24 vertical videos with original synth music. Tap the speaker for sound. Like a comment, post your own or delete it. Usernames, classmates, counts and threads are part of the fiction. Saves, likes and comments stay in this run and disappear when you restart. There is no posting to a social network.
 
-**Daily run** gives everyone the same UTC date seed, route order, cable pattern, breaker combination, server requirements and harder coolant calibration. Daily play uses a fresh profile. **Overtime** carries the clock across backups. Every successful delivery buys a little less time and the pumps get faster.
+**Daily run** gives everyone the same UTC date seed, route order, cable pattern, breaker combination, server requirements and harder coolant calibration. Daily play uses a fresh profile. On Daily and later Overtime boards, patch each four-bit binary number to its decimal value. Ask Bit for a **Hint** to get help with the current puzzle. **Overtime** carries the clock across backups. Every successful delivery buys a little less time and the pumps get faster.
 
 ## The AI in the room
 
 1. **The phone competes for attention.** A contextual upper-confidence-bound bandit chooses between group chat, clips and an arcade challenge. It keeps separate counts while walking, repairing and returning to Uplink. Each estimate begins at (engagements + 1) / (resolved alerts + 2). A deliberate open counts immediately. An automatic opening counts only if you interact or stay for three seconds. An exploration bonus gives less familiar distractions a turn. In the radio, “What distracts me?” explains the most recent choice. Inside [Loops](docs/shift/loops.js), a separate per-run policy favors liked topics, explores less familiar ones and avoids the last ten clips when choosing the next one. Clips play one at a time from the game’s own host.
-2. **Bit learns to split the workload.** The [planner](docs/shift/dispatch.js) estimates your hands-on time at each station using recency-weighted observations. It excludes time on the phone, in chat and on jobs done by Bit. A [visibility graph](docs/shift/floor.js) routes around the actual cabinets. The planner tests every remaining assignment and repair order, including keeping the battery charge, and penalizes routes that risk overheating or losing power. Bit gets one repair per shift.
+2. **Bit learns to split the workload.** The [planner](docs/shift/dispatch.js) estimates your hands-on time at each station using recency-weighted observations. It excludes time on the phone, in chat and on jobs done by Bit. A [visibility graph](docs/shift/floor.js) routes around the actual cabinets. The planner tests every remaining assignment and repair order, including keeping the battery charge, and penalizes routes that risk overheating or losing power. The radio compares projected travel and repair times for both routes. The chase and server installation are excluded from both estimates. Bit gets one repair per shift.
 3. **Two ways to talk.** [Shift radio](docs/shift/radio.js) matches game commands and reports live state. It runs the shift clock at 17% speed for typing. Try “Show cooling”, “Fix network”, “Status” or “Work only”. **Free chat** pauses the shift and offers an optional download of about 160 MB. [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) runs locally via [Transformers.js](https://github.com/huggingface/transformers.js) in a [Web Worker](docs/shift/language.js). It can give inaccurate replies and has no access to the game controls.
 
 The five-trillion-parameter data center is fictional. Game AI works without a key, account or model download. Scores and learning live in browser storage. Clearing site data clears that history. Phone alerts are simulated. The game never requests the device’s notifications. Free chat fetches runtime and model files from jsDelivr and Hugging Face when you opt in. Message text stays in the browser.

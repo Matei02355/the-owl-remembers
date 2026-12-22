@@ -539,3 +539,77 @@ test('a head-on escape takes a clear side path around the player', () => {
   }
   assert.ok(closest > 1.0)
 })
+
+test('Bit separates the risk of a shutdown from projected route time', () => {
+  const g = new Shift()
+  g.heat = 96
+  const p = g.planner.recommend(g)
+  assert.equal(p.helper, 2)
+  assert.ok(p.cost > p.finish)
+  assert.equal(p.gain, Math.round(p.solo - p.finish))
+  assert.ok(p.urgent)
+})
+test('accepting a route starts the timer and the repair ETA follows the flight and bench work', () => {
+  const g = new Shift()
+  const p = g.planner.recommend(g)
+  assert.ok(g.dispatch(p.helper, p))
+  assert.equal(g.serial, p.order[0])
+  const estimate = g.task.eta
+  g.quiet()
+  playFor(g, 1)
+  assert.ok(g.started)
+  assert.ok(Math.abs(g.task.eta - estimate + 1) < 0.01)
+  playFor(g, estimate - 1.5)
+  assert.equal(g.task.path.length, 0)
+  assert.ok(Math.abs(g.task.time - 0.5) < 0.1)
+  playFor(g, 0.62)
+  assert.equal(g.task, null)
+  assert.equal(g.status[p.helper], 2)
+})
+test('advanced boards wire unique binary signals and Bit explains a selected signal', () => {
+  const g = new Shift({ mode: 'daily', day: '2026-12-24' })
+  const b = g.board
+  assert.equal(new Set(b.codes).size, 3)
+  assert.ok(b.codes.every((x) => x > 0 && x < 16))
+  moveTo(g, 0)
+  g.interact()
+  g.solve(1)
+  assert.ok(answer('Hint', g).includes(b.codes[1].toString(2).padStart(4, '0')))
+  assert.equal(g.spent, false)
+  assert.equal(new Shift().board.codes, null)
+})
+test('Stack rewards centred drops, shears overhangs, and clears streaks after a miss', () => {
+  const g = new Shift()
+  g.openPhone(2)
+  const p = g.phone
+  p.x = 31
+  g.more()
+  assert.equal(p.perfect, 1)
+  assert.equal(p.blocks.at(-1).w, 36)
+  p.x = 26
+  g.more()
+  assert.equal(p.perfect, 0)
+  assert.equal(p.offcut.w, 6)
+  assert.equal(p.blocks.at(-1).w, 30)
+  p.x = 67
+  g.more()
+  assert.equal(p.over, true)
+  g.more()
+  assert.equal(p.over, false)
+  assert.equal(p.offcut, null)
+  assert.equal(p.dir, 1)
+  assert.equal(g.high, 2)
+})
+test('badges are earned for completed backups. The next overtime board retains past honours', () => {
+  const g = new Shift({ mode: 'endless', seed: 570 })
+  assert.equal(g.marks, undefined)
+  for (const i of [0, 1, 2, 3]) solve(g, i)
+  assert.equal(g.round, 1)
+  assert.ok(g.board.codes)
+  assert.deepEqual(g.marks, [true, true, g.saved > 0])
+  g.openPhone(2, true)
+  g.closePhone()
+  for (const i of [0, 1, 2, 3]) solve(g, i)
+  assert.equal(g.round, 2)
+  assert.deepEqual(g.marks, [true, true, g.saved > 0])
+})

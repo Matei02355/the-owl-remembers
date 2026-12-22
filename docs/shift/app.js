@@ -1,11 +1,12 @@
 import { attachReel, silenceClips } from './clips.js'
+import { patchPanel } from './patch.js'
 import { mouseLook } from './look.js'
 import { createScene } from './scene.js'
 import { Shift, modeNames, datestr, jobs } from './shift.js'
 import { clamp, route, waypoint, stations } from './floor.js'
 import * as ui from './ui.js'
 import { answer, Language } from './radio.js'
-import { play, audio, ambience } from './audio.js'
+import { play, audio, ambience, footfall } from './audio.js'
 const $ = (q) => document.querySelector(q)
 const title = $('#title'),
   hud = $('#hud'),
@@ -34,13 +35,29 @@ try {
   throw e
 }
 let low = data.low ?? touch(),
-  on = data.on ?? true
+  on = data.on ?? true,
+  music = data.music ?? true,
+  sensitivity = [65, 85, 100, 125, 155].includes(data.sensitivity) ? data.sensitivity : 100
+function records() {
+  const best = [
+    data.shift && 'Best ' + data.shift,
+    data.day === datestr() && data.dateBest && 'Today ' + data.dateBest,
+    data.endless && 'OT ' + data.endless,
+  ].filter(Boolean)
+  if (best.length) el.record.textContent = best.join('   /   ').toUpperCase()
+  if (data.honors?.some(Boolean)) {
+    el.honors.hidden = false
+    el.honors.innerHTML = ui.badges(data.honors)
+  }
+}
+records()
 function settings() {
   el.sound.textContent = on ? 'Sound on' : 'Sound off'
   el.sound.classList.toggle('off', !on)
   el.quality.textContent = low ? 'Low FX' : 'High FX'
   el.quality.classList.toggle('off', low)
   view.quality(low)
+  if (overlay.querySelector('.settings')) overlay.innerHTML = ui.pauseScreen(on, music, low, sensitivity)
 }
 settings()
 let game,
@@ -52,6 +69,7 @@ let game,
   joy = { x: 0, z: 0 },
   at = 0,
   lastFoot = 0,
+  pawAt = 0,
   lastAlarm = 0
 let tabletHash = '',
   phoneHash = '',
@@ -61,7 +79,10 @@ let tabletHash = '',
   toastTimer,
   lookAt = null,
   steering = false,
-  steered = -1
+  steered = -1,
+  suggestion = null,
+  reconsider = 0,
+  planState = ''
 const model = new Language(drawRadio)
 const text = (node, value) => {
   const copy = String(value)
@@ -82,19 +103,26 @@ function lookHint(enabled, bounded = false) {
 }
 const mouse = mouseLook(canvas, {
   canLook: () => game && !game.done && !paused && !game.chat && !game.phone && game.panel < 0,
-  turn(x, y, sensitivity) {
+  turn(x, y, factor) {
+    const scale = (factor * sensitivity) / 100
     steering = false
     lookAt = null
     const p = game.player
-    p.yaw += x * sensitivity
-    p.pitch = clamp(p.pitch - y * sensitivity * 0.76, -1.2, 1.2)
+    p.yaw += x * scale
+    p.pitch = clamp(p.pitch - y * scale * 0.76, -1.2, 1.2)
   },
   use() {
     if (game.canCatch || game.nearby >= 0) act('use')
   },
   changed: lookHint,
 })
+const patch = patchPanel(el.tablet, (left, right) => {
+  if (!game || paused || game.panel !== 0 || game.chat || game.phone) return
+  game.solve(left)
+  game.solve(right)
+})
 function clearInput() {
+  patch.cancel()
   keys.clear()
   mouse.cancelDrag()
   stick = null
@@ -124,7 +152,7 @@ function signal(key, message) {
     void hud.offsetWidth
     hud.classList.add(key === 'wrong' ? 'fault' : 'succeed')
   }
-  if (key === 'dispatch' || key === 'tempt') clearInput()
+  if (key === 'tempt') clearInput()
   if (key === 'open' || key === 'tempt') mouse.release()
   // The next animation frame can be suspended immediately by pause.
   if (key === 'close' && !game.phone && phoneHash) {
@@ -146,12 +174,13 @@ function sheet(id, html = '') {
     resumeClip()
     resumeClip = null
   }
+  if (id) ambience(0)
   paused = id
   clearInput()
   renderTo(overlay, html)
 }
 function pause() {
-  if (game && !game.done && !paused) sheet('pause', ui.pauseScreen())
+  if (game && !game.done && !paused) sheet('pause', ui.pauseScreen(on, music, low, sensitivity))
 }
 function start(mode) {
   removeClip()
@@ -172,8 +201,12 @@ function start(mode) {
   renderTo(el.callout, '')
   tabletHash = phoneHash = lastPrompt = cachedBoard = ''
   currentPing = null
+  suggestion = null
+  planState = ''
+  reconsider = 0
+  el.partner.hidden = true
   lookAt = null
-  lastFoot = 0
+  lastFoot = pawAt = 0
   lastAlarm = 0
   el.eyebrow.textContent = modeNames[mode] + '   /   ' + (game.daily ? game.day : 'FINALS WEEK')
   steering = false
@@ -187,6 +220,7 @@ function menu() {
   renderTo(el.phone, '')
   sheet('')
   game = null
+  records()
   title.hidden = false
   hud.hidden = true
   ambience(0)
@@ -199,10 +233,13 @@ function finish() {
     data.day = game.day
     data[k] = 0
   }
-  data[k] = Math.max(Number(data[k]) || 0, game.points)
+  const previous = Number(data[k]) || 0
+  data[k] = Math.max(previous, game.points)
+  if (game.marks) data.honors = game.marks.map((v, i) => v || !!data.honors?.[i])
   save()
-  sheet('report', ui.report(game, data[k]))
-  ambience(0.15)
+  hud.hidden = true
+  sheet('report', ui.report(game, data[k], game.points > previous))
+  ambience(0)
 }
 function drawRadio() {
   if (!game?.chat || !$('#thread')) return
@@ -271,6 +308,18 @@ function act(name, button) {
     play('click')
     return
   }
+  if (name === 'music' || name === 'sensitivity') {
+    if (name === 'music') {
+      data.music = music = !music
+    } else {
+      const levels = [65, 85, 100, 125, 155]
+      data.sensitivity = sensitivity = levels[(levels.indexOf(sensitivity) + 1) % levels.length]
+    }
+    settings()
+    save()
+    play('click')
+    return
+  }
   if (name === 'assist') {
     if (steering) {
       steering = false
@@ -310,6 +359,12 @@ function act(name, button) {
   if (game.done || paused || (game.chat && !['radio', 'commands', 'free', 'load', 'ask'].includes(name)))
     return
   switch (name) {
+    case 'sendBit':
+      if (!game.phone && game.panel < 0 && !game.hunting && !game.spent) {
+        partner(game, false)
+        if (suggestion) game.dispatch(suggestion.helper, suggestion)
+      }
+      break
     case 'pause':
       pause()
       break
@@ -480,6 +535,10 @@ window.addEventListener('keydown', (e) => {
   }
   if (game.phone) {
     if ($('.comments:not([hidden])')) return
+    if (k === 'KeyX') {
+      act('putAway')
+      return
+    }
     if (game.phone.screen === 'clip' && ['ArrowDown', 'ArrowUp'].includes(k)) {
       e.preventDefault()
       game.swipe(k === 'ArrowDown' ? 1 : -1)
@@ -519,6 +578,10 @@ window.addEventListener('keydown', (e) => {
     if (game.panel !== 2 && /^Digit[1-6]$/.test(k)) game.solve(Number(k.slice(-1)) - 1)
     return
   }
+  if (k === 'KeyB') {
+    act('sendBit')
+    return
+  }
   if (k === 'KeyR') {
     act('assist')
     return
@@ -553,10 +616,53 @@ el.stick.onlostpointercapture = () => {
   joy = { x: 0, z: 0 }
   el.stick.firstElementChild.style.transform = ''
 }
+function partner(g, active) {
+  const button = el.partner,
+    task = g.task
+  button.hidden = !!(active || g.hunting || (!task && g.spent))
+  if (button.hidden) {
+    planState = ''
+    suggestion = null
+    return
+  }
+  if (!task) {
+    const state = g.status.join()
+    if (state !== planState || (g.t >= reconsider && !button.matches(':hover,:focus-visible'))) {
+      planState = state
+      reconsider = g.t + 0.65
+      suggestion = g.planner.recommend(g)
+    }
+    const idea = suggestion
+    if (!idea || (idea.solo <= idea.finish && !idea.urgent && !idea.safer)) {
+      button.hidden = true
+      suggestion = null
+      return
+    }
+    button.disabled = false
+    text(el.command, 'Send Bit → ' + jobs[idea.helper])
+    text(
+      el.planInfo,
+      'You → ' +
+        jobs[idea.order[0] ?? 3] +
+        (idea.urgent ? ' · urgent' : idea.gain ? ' · ~' + idea.gain + 's faster' : ' · 1 charge'),
+    )
+  } else {
+    suggestion = null
+    button.disabled = true
+    text(el.command, 'Bit → ' + jobs[task.id])
+    text(
+      el.planInfo,
+      (task.path.length ? 'Flying' : 'Repairing') + ' · ' + Math.max(0.1, task.eta).toFixed(1) + 's',
+    )
+    button.style.setProperty('--progress', 100 * (1 - task.eta / task.duration) + '%')
+  }
+}
 function draw(g, mark) {
   const id = g.serial
   const active = g.panel >= 0 || g.chat || g.phone
   const locked = g.panel >= 0
+  partner(g, active)
+  text(el.score, g.points ? g.points + ' PTS' : '')
   hud.classList.toggle('busy', !!active)
   hud.classList.toggle('talking', g.chat)
   hud.classList.toggle('workbench', locked)
@@ -654,15 +760,10 @@ function draw(g, mark) {
         : !g.started
           ? touch()
             ? 'Stick to move · Guide to steer'
-            : 'Follow the arrows · T to chat with Bit'
-          : g.task
-            ? 'Bit → ' +
-              jobs[g.task.id] +
-              ' / ' +
-              (g.task.path.length ? 'En route' : Math.ceil(g.task.time) + 's')
-            : g.dist > 3 && side
-              ? 'Turn to ' + jobs[id] + ' · ' + ui.btn('face', 'Face target <kbd>R</kbd>')
-              : ''
+            : 'Move to start · R to steer'
+          : g.dist > 3 && side
+            ? 'Turn to ' + jobs[id] + ' · ' + ui.btn('face', 'Face target <kbd>R</kbd>')
+            : ''
   if (prompt !== lastPrompt) {
     renderTo(el.callout, prompt)
     lastPrompt = prompt
@@ -681,6 +782,7 @@ function draw(g, mark) {
     removeClip()
     renderTo(el.phone, ph ? ui.phone(g) : '')
     if (g.phone?.screen === 'clip') reelPlayer = attachReel(el.phone, g)
+    if (g.phone?.screen === 'chat' && g.phone.count) $('.bubble').scrollTop = $('.bubble').scrollHeight
     phoneHash = ph
   }
   if (ph) {
@@ -698,6 +800,10 @@ function draw(g, mark) {
               ? g.loops.history.length + (g.loops.history.length === 1 ? ' clip' : ' clips')
               : 'clock running'),
     )
+    const bar = $('.resistBar')
+    bar.hidden = g.phone.engaged
+    if (!bar.hidden)
+      bar.style.setProperty('--chance', 100 * Math.max(0, 1 - (g.t - g.phone.started) / 3) + '%')
     text($('#phoneClock'), ui.clock(g.left) + ' left')
     text(
       $('.phoneExit span'),
@@ -744,9 +850,15 @@ function draw(g, mark) {
     : ''
   if (hash !== tabletHash) {
     renderTo(el.tablet, hash ? ui.repair(g) : '')
+    patch.refresh()
     tabletHash = hash
   }
-  if (g.panel === 2) $('#needle').style.left = b.gauge * 100 + '%'
+  if (g.panel === 2) {
+    $('#needle').style.left = b.gauge * 100 + '%'
+    text($('#pressure'), Math.round(b.gauge * 100) + ' PSI')
+    el.tablet.classList.toggle('primed', Math.abs(b.gauge - g.window) <= b.span)
+  } else el.tablet.classList.remove('primed')
+  if (g.rack.slide && g.panel === 3) el.tablet.style.setProperty('--inserted', 100 * g.rack.slide + '%')
 }
 const down = (...c) => Number(c.some((k) => keys.has(k)))
 let rendered = 0
@@ -797,7 +909,11 @@ function loop(now) {
     lastFoot = p.step
     play('step')
   }
-  ambience(0.57 + Math.max(0, g.heat - 47) * 0.018)
+  if (g.hunting && g.t >= pawAt) {
+    footfall(g)
+    pawAt = g.t + (g.thief.dash ? 0.137 : g.thief.stolen ? 0.206 : 0.26)
+  }
+  ambience(0.57 + Math.max(0, g.heat - 47) * 0.018, g, music)
   draw(g, view.render(g, now / 1000))
 }
 requestAnimationFrame(loop)
