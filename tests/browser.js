@@ -160,17 +160,24 @@ try {
     await putAway()
     await shot('escaped')
   }
-  await go('thief', true)
-  if (process.env.RECOVERY) await until('.catch', 'Recover')
-  await press('e')
-  await shot('catch')
+  // A juke may take him out of range between the prompt and the keypress.
+  for (let tries = 0; tries < 10; tries++) {
+    await go('thief', true)
+    if (process.env.RECOVERY) await until('.catch', 'Recover')
+    await press('e')
+    await page.waitForTimeout(115)
+    if ((await $('#goal').textContent()).includes('Install servers')) break
+  }
   await until('#goal', 'Install servers')
+  await shot('catch')
   if (await putAway()) await page.waitForTimeout(100)
   await press('q')
   await go('Install')
   await press('e')
   await $('.dimms').waitFor()
+  if (await $('#quiet').isEnabled()) await press('q')
   for (let i = 0; i < 2; i++) {
+    await putAway()
     const target = Number(await $('.capacity').getAttribute('data-target'))
     for (const gb of [8, 16, 32, 64]) {
       if (gb & target)
@@ -188,6 +195,7 @@ try {
       await shot('landscape' + i)
       await page.setViewportSize({ width: 1366, height: 768 })
     }
+    await putAway()
     await act('mount')
     if (!i) await until('.plate', '02 of 02')
   }

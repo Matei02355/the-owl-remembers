@@ -369,7 +369,14 @@ export class Shift {
     if (this.catchThief()) return true
     const id = this.nearby
     if (id < 0) {
-      this.pulse('notice', 'Walk up to a numbered station')
+      this.pulse(
+        'notice',
+        this.thief
+          ? this.thief.dash > 0.36
+            ? 'Wait for his dodge to end'
+            : 'Get closer · face the thief'
+          : 'Walk up to a numbered station',
+      )
       return false
     }
     if (this.status[id] !== 1) {

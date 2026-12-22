@@ -105,18 +105,25 @@ export function makeBandit(scene) {
     const dir = running ? a.facing : turn
     root.position.set(a.x, 0, a.z)
     root.rotation.y = dir
-    torso.position.y = 0.62 + bounce
+    // Duck under the player's eye line on a close pass. Bend at the
+    // hips and neck, keeping the shoes on the floor and the cap below
+    // the camera even if a sprint crosses the thief's path.
+    const u = clamp((2.38 - Math.hypot(p.x - a.x, p.z - a.z)) / 1.28, 0, 1)
+    const tuck = u * u * (3 - 2 * u)
+    torso.position.y = 0.62 + bounce * (1 - tuck) - tuck * 0.156
     torso.rotation.z = running ? Math.sin(phase) * 0.078 : 0
-    torso.rotation.x = running ? 0.127 : 0
+    torso.rotation.x = (running ? 0.127 : 0) + tuck * 0.89
     head.rotation.y = clamp(Math.atan2(Math.sin(turn - dir), Math.cos(turn - dir)), -0.84, 0.84)
-    head.rotation.x = -0.14 + Math.cos(phase) * 0.045
+    head.rotation.x = -0.14 + Math.cos(phase) * 0.045 - tuck * 0.49
     loot.visible = a.stolen
+    loot.position.y = 0.23 + 0.22 * tuck
+    loot.position.z = 0.526 - 0.12 * tuck
     tail.rotation.y = Math.sin(t * 5) * 0.675
-    tail.rotation.x = 0.22 + 0.14 * Math.cos(phase)
+    tail.rotation.x = 0.22 + 0.14 * Math.cos(phase) - 0.97 * tuck
     for (const { k, hip, arm } of limbs) {
-      hip.rotation.x = running ? k * Math.sin(phase) * 0.76 : 0
+      hip.rotation.x = (running ? k * Math.sin(phase) * 0.76 : 0) - tuck * 0.28
       hip.position.y = 0.47 + bounce * 0.88
-      arm.rotation.x = a.stolen ? -1.31 : running ? -k * Math.sin(phase) * 0.92 : -0.44
+      arm.rotation.x = (a.stolen ? -1.31 : running ? -k * Math.sin(phase) * 0.92 : -0.44) - tuck * 0.77
     }
     red.material.opacity = 0.55 + 0.19 * Math.sin(t * 6)
     shadow.material.opacity = 0.87 - bounce

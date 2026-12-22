@@ -507,3 +507,22 @@ test('a thief jukes at close range and cannot be grabbed from behind or mid-dash
   }
   assert.ok(t.stolen && steps > 2700 && rests >= 4)
 })
+test('a head-on escape takes a clear side path around the player', () => {
+  const g = new Shift()
+  solve(g, 0)
+  solve(g, 1)
+  const t = g.thief
+  const far = { x: 0, z: -10, yaw: 0 }
+  for (let i = 0; i < 280; i++) t.advance(0.025, far)
+  assert.ok(t.stolen)
+  const player = { x: 0, z: 5, yaw: Math.PI }
+  const to = t.path[0]
+  assert.equal(t.advance(0.025, player), 'dodge')
+  assert.ok(Math.abs(t.path[0].x) > 1.5 && lineClear(t, t.path[0]) && lineClear(t.path[0], to))
+  let closest = Infinity
+  for (let i = 0; i < 52; i++) {
+    t.advance(0.025, player)
+    closest = Math.min(closest, Math.hypot(t.x, t.z - player.z))
+  }
+  assert.ok(closest > 1.0)
+})

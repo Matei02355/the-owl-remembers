@@ -132,6 +132,29 @@ export class Thief {
         const s = player.x > 0 ? -1 : 1
         const flank = { x: s * 1.72, z: Math.min(8.6, Math.max(1.33, this.z + 2.7)) }
         if (lineClear(this, flank)) this.path = [flank, waypoint(stations[3])]
+      } else {
+        // On a head-on approach, run past a shoulder instead of through
+        // the player. Keep both legs of the detour clear of the racks.
+        const to = this.path[0],
+          dx = to.x - this.x,
+          dz = to.z - this.z
+        const d = Math.hypot(dx, dz) || 1
+        const along = ((player.x - this.x) * dx + (player.z - this.z) * dz) / d
+        const side = ((player.z - this.z) * dx - (player.x - this.x) * dz) / d
+        if (along > 1 && Math.abs(side) < 1.9) {
+          const step = Math.min(d * 0.85, along * 0.52)
+          for (const lean of side > 0 ? [-1, 1] : [1, -1]) {
+            const turn = {
+              x: this.x + (step * dx - lean * dz * 1.86) / d,
+              z: this.z + (step * dz + lean * dx * 1.86) / d,
+            }
+            if (Math.abs(turn.x) > 8.1 || Math.abs(turn.z) > 10) continue
+            if (lineClear(this, turn) && lineClear(turn, to)) {
+              this.path.unshift(turn)
+              break
+            }
+          }
+        }
       }
       this.dash = 0.88
       this.wind = 2.15
