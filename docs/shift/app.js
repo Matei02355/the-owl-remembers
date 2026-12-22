@@ -1,3 +1,4 @@
+import { attachReel, silenceClips } from './clips.js'
 import { createScene } from './scene.js'
 import { Shift, modeNames, datestr, jobs } from './shift.js'
 import { clamp, route, waypoint, stations } from './floor.js'
@@ -87,7 +88,7 @@ function signal(key, message) {
   play(key)
   if (message) toast(message)
   if (
-    ['buzz', 'filtered', 'quiet', 'win', 'fail', 'success', 'open', 'close'].includes(key) &&
+    ['buzz', 'filtered', 'quiet', 'win', 'fail', 'success', 'open', 'close', 'engage'].includes(key) &&
     game &&
     !game.daily
   ) {
@@ -100,9 +101,26 @@ function signal(key, message) {
     void hud.offsetWidth
     hud.classList.add(key === 'wrong' ? 'fault' : 'succeed')
   }
-  if (key === 'dispatch') clearInput()
+  if (key === 'dispatch' || key === 'tempt') clearInput()
+  // The next animation frame can be suspended immediately by pause.
+  if (key === 'close' && !game.phone && phoneHash) {
+    removeClip()
+    renderTo(el.phone, '')
+    phoneHash = ''
+  }
+}
+let reelPlayer = null,
+  resumeClip = null
+function removeClip() {
+  reelPlayer?.dispose()
+  reelPlayer = resumeClip = null
 }
 function sheet(id, html = '') {
+  if (id && !paused) resumeClip = reelPlayer?.pause()
+  if (!id && paused && resumeClip) {
+    resumeClip()
+    resumeClip = null
+  }
   paused = id
   clearInput()
   renderTo(overlay, html)
@@ -111,6 +129,8 @@ function pause() {
   if (game && !game.done && !paused) sheet('pause', ui.pauseScreen())
 }
 function start(mode) {
+  removeClip()
+  silenceClips()
   audio(on)
   play('start')
   sheet('')
@@ -138,6 +158,8 @@ function start(mode) {
   ambience(0.6)
 }
 function menu() {
+  removeClip()
+  renderTo(el.phone, '')
   sheet('')
   game = null
   title.hidden = false
@@ -145,6 +167,8 @@ function menu() {
   ambience(0)
 }
 function finish() {
+  removeClip()
+  renderTo(el.phone, '')
   const k = game.daily ? 'dateBest' : game.mode
   if (game.daily && data.day !== game.day) {
     data.day = game.day
@@ -279,13 +303,6 @@ function act(name, button) {
     case 'prevClip':
       game.swipe(-1)
       break
-    case 'like':
-      if (game.phone?.screen === 'clip') {
-        game.loops.like()
-        button.setAttribute('aria-pressed', String(game.loops.liked))
-        play('heart')
-      }
-      break
     case 'calculate':
       if (game.panel === 1 && !game.phone) {
         game.board.revealed = true
@@ -355,7 +372,7 @@ let wheelAt = -Infinity,
 el.phone.addEventListener(
   'wheel',
   (e) => {
-    if (game?.phone?.screen !== 'clip' || paused) return
+    if (game?.phone?.screen !== 'clip' || paused || $('.comments:not([hidden])')) return
     e.preventDefault()
     const t = performance.now()
     if (Math.abs(e.deltaY) > 2 && t - wheelAt > 320) game.swipe(Math.sign(e.deltaY))
@@ -364,18 +381,37 @@ el.phone.addEventListener(
   { passive: false },
 )
 el.phone.addEventListener('pointerdown', (e) => {
-  if (!e.target.closest('.reelWell') || e.target.closest('button')) return
+  if (!e.target.closest('.reelWell') || e.target.closest('button,.comments') || $('.comments:not([hidden])'))
+    return
   swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }
   el.phone.setPointerCapture(e.pointerId)
 })
+el.phone.addEventListener('pointermove', (e) => {
+  if (!swipe || swipe.id !== e.pointerId || paused || !reelPlayer) return
+  const dy = e.clientY - swipe.y
+  if (Math.abs(dy) < 8) return
+  const frame = $('.reel')
+  frame.classList.add('dragging')
+  frame.style.translate = '0 ' + clamp(dy * 0.55, -120, 120) + 'px'
+})
+function releaseSwipe() {
+  const frame = $('.reel.dragging')
+  if (frame) {
+    frame.classList.remove('dragging')
+    frame.style.transition = 'translate .14s ease-out'
+    frame.style.translate = ''
+  }
+  swipe = null
+}
 el.phone.addEventListener('pointerup', (e) => {
   if (!swipe || swipe.id !== e.pointerId) return
   const dy = swipe.y - e.clientY
   if (!paused && game?.phone && Math.abs(dy) > 36 && Math.abs(dy) > Math.abs(e.clientX - swipe.x))
     game.swipe(Math.sign(dy))
-  swipe = null
+  else if (!paused && game?.phone && Math.hypot(dy, e.clientX - swipe.x) < 10) reelPlayer?.tap()
+  releaseSwipe()
 })
-el.phone.addEventListener('lostpointercapture', () => (swipe = null))
+el.phone.addEventListener('lostpointercapture', releaseSwipe)
 function escapeKey() {
   if (paused === 'report') return menu()
   if (paused === 'guide') return act('back')
@@ -416,6 +452,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (game.phone) {
+    if ($('.comments:not([hidden])')) return
     if (game.phone.screen === 'clip' && ['ArrowDown', 'ArrowUp'].includes(k)) {
       e.preventDefault()
       game.swipe(k === 'ArrowDown' ? 1 : -1)
@@ -583,9 +620,18 @@ function draw(g, mark) {
           'class="use"',
         )
       : g.hunting
-        ? ui.btn('face', steering ? 'Follow red arrows · Move forward' : 'Track thief <kbd>R</kbd>') +
+        ? ui.btn(
+            'face',
+            steering ? (touch() ? 'Run forward' : 'Sprint <kbd>Shift + W</kbd>') : 'Track thief <kbd>R</kbd>',
+          ) +
           ' · ' +
-          (g.thief.stolen ? 'RAM stolen' : Math.ceil(g.thief.remaining) + 's until theft')
+          (g.thief.dash > 0.36
+            ? 'Dodging!'
+            : g.thief.hidden
+              ? 'He’s resting!'
+              : g.thief.stolen
+                ? 'RAM stolen'
+                : Math.ceil(g.thief.remaining) + 's until theft')
         : !g.started
           ? touch()
             ? 'Stick to move · Guide to steer'
@@ -603,10 +649,19 @@ function draw(g, mark) {
     lastPrompt = prompt
   }
   const ph = g.phone
-    ? [g.phone.screen, g.phone.blocks.length, g.phone.over, g.phone.count, g.loops.cursor].join('-')
+    ? [
+        g.phone.screen,
+        g.phone.blocks.length,
+        g.phone.over,
+        g.phone.count,
+        g.loops.cursor,
+        g.loops.savedId,
+      ].join('-')
     : ''
   if (ph !== phoneHash) {
+    removeClip()
     renderTo(el.phone, ph ? ui.phone(g) : '')
+    if (g.phone?.screen === 'clip') reelPlayer = attachReel(el.phone, g)
     phoneHash = ph
   }
   if (ph) {
@@ -616,7 +671,9 @@ function draw(g, mark) {
         ? g.thief.stolen
           ? 'RAM stolen! Put your phone away'
           : 'RAM thief · ' + Math.ceil(g.thief.remaining) + 's left'
-        : (g.t - g.phone.started).toFixed(1) +
+        : !g.phone.engaged
+          ? 'Close in ' + Math.max(0, 3 - g.t + g.phone.started).toFixed(1) + 's to resist'
+          : (g.t - g.phone.started).toFixed(1) +
             's on phone · ' +
             (g.loops.history.length
               ? g.loops.history.length + (g.loops.history.length === 1 ? ' clip' : ' clips')
@@ -642,7 +699,16 @@ function draw(g, mark) {
     renderTo(el.pings, currentPing ? ui.banner(g) : '')
   }
   el.pings.hidden = !currentPing || g.chat
-  if (g.alert) el.pings.style.setProperty('--life', 100 * clamp(1 - (g.t - g.alert.at) / 4.65, 0, 1) + '%')
+  if (g.alert) {
+    const limit = g.alert.auto ? 2.3 : 4.65
+    const left = clamp(limit - g.t + g.alert.at, 0, limit)
+    el.pings.style.setProperty('--life', (100 * left) / limit + '%')
+    if (g.alert.auto)
+      text(
+        $('#pings .takeover'),
+        (g.alert.auto === 'game' ? 'Stack' : 'Loops') + ' opens in ' + left.toFixed(1) + 's · × dismiss',
+      )
+  }
   const b = g.board
   const hash = locked
     ? [
@@ -702,7 +768,7 @@ function loop(now) {
     x: joy.x + down('KeyD') - down('KeyA'),
     z: aligning || (steering && g.canCatch) ? 0 : joy.z + down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown'),
     spin,
-    fast: down('ShiftLeft', 'ShiftRight'),
+    fast: down('ShiftLeft', 'ShiftRight') || (touch() && steering && g.hunting),
   })
   if (g.done) {
     finish()

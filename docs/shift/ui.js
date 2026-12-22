@@ -166,7 +166,7 @@ export function banner(g) {
           'Your record is still up for grabs.',
         ][a.index]
       : copy
-  return `<div class="alert a${a.index}"><button data-action="check"><i>${['#', '▶', '▤', '+'][a.index]}</i><div><b>${title} · ${sender}</b><span>${text}</span></div><kbd>F</kbd></button>${close('ignore')}<em></em></div>`
+  return `<div class="alert a${a.index}"><button data-action="check"><i>${['#', '▶', '▤', '+'][a.index]}</i><div><b>${title} · ${sender}</b><span>${text}</span>${a.auto ? '<span class="takeover"></span>' : ''}</div><kbd>F</kbd></button>${close('ignore')}<em></em></div>`
 }
 export function phone(g) {
   const a = g.phone
@@ -270,12 +270,12 @@ export function report(g, record) {
       ['in the aisle', 'at a repair', 'on the last leg'][last.ctx] +
       '. It estimates a ' +
       Math.round(rate[k] * 100) +
-      '% chance you’ll open it.'
+      '% chance you’ll engage.'
     : 'No personal alerts reached you.'
   return `<div class="sheet"><span class="eyebrow">${modeNames[g.mode]} / ${g.daily ? g.day : 'HALL 07'} &nbsp; · &nbsp; ${win ? 'ARCHIVED' : 'OFFLINE'}</span><h2>${g.endless ? g.round + (g.round === 1 ? ' backup sent' : ' backups sent') : msg[g.done]}</h2>
   <div class="stats"><div><small>Score</small><b>${pts}</b></div><div><small>Phone time</small><b>${g.lost.toFixed(1)}s</b></div><div><small>Filtered</small><b>${g.blocked}</b></div></div>
-  <p class="receipt">${g.servers} ${g.servers === 1 ? 'server' : 'servers'} installed · ${g.recovered ? 'RAM recovered' : g.saved ? 'RAM saved' : g.thief?.stolen ? 'RAM missing' : 'Lab 07'}<br>${g.loops.history.length} ${g.loops.history.length === 1 ? 'clip' : 'clips'} · ${g.loops.total.toFixed(1)}s scrolling · ${g.high} ${g.high === 1 ? 'floor' : 'floors'} in Stack</p>
-  <p>${win ? (g.opened === 0 ? 'Phone stayed closed. +250 per quiet backup.' : 'The lab got your files. Keep the phone closed next time for a 250-point bonus.') : { power: 'Fix Power earlier, or ask Bit to do it with T.', heat: 'Try Cooling first. Open Ops alerts for spare coolant.', time: 'Send Bit to a station and use Q to filter personal alerts.' }[g.done]}</p>
+  <p class="receipt">${g.servers} ${g.servers === 1 ? 'server' : 'servers'} installed · ${g.recovered ? 'RAM recovered' : g.saved ? 'RAM saved' : g.thief?.stolen ? 'RAM missing' : 'Lab 07'}<br>${g.loops.history.length} ${g.loops.history.length === 1 ? 'clip' : 'clips'} · ${g.loops.total.toFixed(1)}s scrolling · ${g.high} ${g.high === 1 ? 'floor' : 'floors'} in Stack${g.pulls ? '<br>Resisted ' + g.resisted + ' of ' + g.pulls + ' automatic interruptions' : ''}</p>
+  <p>${win ? (g.opened === 0 ? 'Stayed focused. +250 per quiet backup.' : 'The lab got your files. Dismiss distractions quickly for a 250-point bonus.') : { power: 'Fix Power earlier, or ask Bit to do it with T.', heat: 'Try Cooling first. Open Ops alerts for spare coolant.', time: 'Send Bit to a station and use Q to filter personal alerts.' }[g.done]}</p>
   <div class="learnt"><small>Bit’s repair time estimates</small><div>${learning}</div></div><p class="insight">${insight}</p><small>PERSONAL BEST &nbsp; ${record} &nbsp; / &nbsp; ERRORS &nbsp; ${g.mistakes}</small>
   <div class="actions">${btn('retry', 'Run again &nbsp; ↵', 'class="primary"')}${btn('menu', 'Main menu')}</div></div>`
 }
@@ -288,9 +288,9 @@ export function guide() {
   return `<div class="sheet guide">${close('back')}<span class="eyebrow">HALL 07 / OPERATOR 01</span><h2>Field manual</h2>
  <p><b>Finals week.</b> Your team’s capstone is stuck in Lab 07. Fix Network, Power and Cooling in any order before the battery dies or the core overheats.</p>
  <p><b>Walk</b> with WASD. Drag to look or turn with the arrow keys. Hold Shift to run. R toggles automatic steering while you walk forward. Use E near a station. On touch, steer with the stick, swipe to look, and tap the station prompt.</p>
- <p><b>Catch the RAM thief.</b> After two repairs follow the red arrows. Press E nearby to intercept or recover stolen RAM. At 04, pick two sticks for each server’s exact GB total. Press Space to install each machine, then E to submit.</p>
+ <p><b>Catch the RAM thief.</b> After two repairs follow the red arrows. Sprint past his dodge. Face him up close and press E. If he steals RAM, cut him off at a turn. At 04, pick two sticks for each server’s exact GB total. Press Space to install each machine, then E to submit.</p>
  <p><b>T · Bit.</b> Bit learns how long repairs take you and compares routes. Dispatch it for one job. Try “fix power”. Free chat is an optional language model. The 5T computer is fictional.</p>
- <p><b>Q · Quiet.</b> Block personal pings for 18 seconds. Ops offers still get through. F opens a ping, P opens your phone. Swipe or scroll in Loops, or use ↑ and ↓. Esc puts the phone away. Likes influence future clips.</p>
+ <p><b>Q · Quiet.</b> Mute distractions for 18s. × dismisses a ping. Some open Loops or Stack automatically. Close with Esc within 3s before interacting to keep your bonus. F checks pings. P opens Loops. Swipe, scroll or use ↑ ↓. Double tap to like. Comments last one run.</p>
  <p><b>Daily run</b> changes the setup at midnight UTC. <b>Overtime</b> keeps the clock running across backups until you lose a system.</p>
  ${btn('back', 'Got it', 'class="primary"')}</div>`
 }

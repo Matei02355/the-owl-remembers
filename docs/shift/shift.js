@@ -1,7 +1,7 @@
 import { Loops } from './loops.js'
 import { Rack, Thief } from './incident.js'
 import { Planner } from './dispatch.js'
-import { clamp, walk, rand, distance, stations, waypoint, route, lineClear } from './floor.js'
+import { clamp, walk, rand, distance, stations, waypoint, route } from './floor.js'
 export const modeNames = { shift: 'Night shift', daily: 'Daily run', endless: 'Overtime' }
 export const sources = ['Group chat', 'Clips', 'Arcade']
 export const datestr = () => new Date().toISOString().slice(0, 10)
@@ -99,6 +99,9 @@ export class Shift {
     this.left = this.daily ? 61 : 90
     this.opened = 0
     this.voluntary = 0
+    this.pulls = 0
+    this.resisted = 0
+    this.nextPull = 0
     this.messages = 0
     this.loops = new Loops()
     this.lost = 0
@@ -140,7 +143,7 @@ export class Shift {
     return this.thief && this.panel < 0
   }
   get canCatch() {
-    return !!this.thief && distance(this.player, this.thief) < 3.35 && lineClear(this.player, this.thief)
+    return !!this.thief && this.thief.canTag(this.player)
   }
   catchThief() {
     if (!this.canCatch || this.phone || this.chat || this.done || this.panel >= 0) return false
@@ -216,7 +219,11 @@ export class Shift {
     }
     const ctx = this.context,
       index = work ? 3 : this.feed.choose(ctx)
-    this.alert = { work, index, ctx, at: this.t, n: this.sent++ }
+    // An ignored preview can take over the screen. Quiet and the dismiss
+    // control prevent that. Never force a work alert or an in-flight install.
+    const auto = !work && this.t >= this.nextPull ? (this.pulls % 3 === 1 ? 'game' : 'clip') : null
+    if (auto) this.nextPull = this.t + 15
+    this.alert = { work, index, ctx, at: this.t, n: this.sent++, auto }
     if (!work) {
       const row = this.feed.rows[ctx][index]
       this.lastBait = { ctx, index, p: this.feed.odds(ctx)[index], seen: row[1] }
@@ -236,16 +243,34 @@ export class Shift {
     this.lastBait.open = true
     this.openPhone(a.index)
   }
-  openPhone(index = 1, manual = false) {
+  pullIn() {
+    const a = this.alert
+    if (!a?.auto || this.chat || this.rack.slide || this.silent || this.done || this.phone) return
+    this.alert = null
+    this.pulls++
+    this.openPhone(a.auto === 'game' ? 2 : 1, false, a)
+  }
+  engage() {
+    const a = this.phone?.forced
+    if (!a || this.phone.engaged) return
+    this.phone.engaged = true
+    this.opened++
+    this.feed.observe(a.ctx, a.index, true)
+    this.lastBait.open = true
+    this.pulse('engage')
+  }
+  openPhone(index = 1, manual = false, forced = null) {
     if (this.done || this.phone || this.chat || this.rack.slide) return false
     this.started = true
     if (manual) {
       this.voluntary++
       if (this.alert && !this.alert.work) this.dismiss()
     }
-    this.pulse('open')
-    this.opened++
+    this.pulse(forced ? 'tempt' : 'open')
+    if (!forced) this.opened++
     this.phone = {
+      forced,
+      engaged: !forced,
       index,
       thread: this.messages % 4,
       started: this.t,
@@ -257,11 +282,15 @@ export class Shift {
       over: false,
       direction: 0,
     }
-    if (index === 1) this.loops.next()
+    if (index === 1) {
+      this.loops.savedId = null
+      this.loops.next()
+    }
     return true
   }
   openApp(screen) {
     if (!this.phone || this.phone.screen === screen || !['chat', 'game', 'clip'].includes(screen)) return
+    this.engage()
     this.phone.screen = screen
     if (screen === 'clip' && this.loops.cursor < 0) this.loops.next()
     this.phone.direction = 0
@@ -269,19 +298,36 @@ export class Shift {
   }
   swipe(dir) {
     if (this.phone?.screen !== 'clip' || !this.loops.next(dir)) return
+    this.engage()
     this.phone.direction = dir
     this.pulse('swipe')
   }
   closePhone() {
     if (!this.phone) return
     const elapsed = this.t - this.phone.started
+    const resisted = !this.phone.engaged
+    if (resisted) {
+      this.resisted++
+      const a = this.phone.forced
+      this.feed.observe(a.ctx, a.index, false)
+    }
     this.phone = null
     this.buzzAt = this.t + 5.4
-    this.pulse('close', elapsed >= 2 ? 'Back to work · ' + elapsed.toFixed(1) + 's on phone' : '')
+    this.pulse(
+      'close',
+      resisted
+        ? this.opened === (this.openedAtRound || 0)
+          ? 'Resisted · quiet bonus intact'
+          : 'Resisted · back to work'
+        : elapsed >= 2
+          ? 'Back to work · ' + elapsed.toFixed(1) + 's on phone'
+          : '',
+    )
   }
   more() {
     const p = this.phone
     if (!p) return
+    this.engage()
     if (p.screen === 'game') {
       if (p.over) {
         p.over = false
@@ -551,7 +597,9 @@ export class Shift {
     p.step += dt * pace * 2.39 * p.speed
     this.updateBot(dt)
     const b = this.board
-    if (this.thief?.advance(dt)) this.pulse('siren', this.thief.gb + ' GB stolen! Catch the thief')
+    const move = this.thief?.advance(dt, p)
+    if (move === 'stolen') this.pulse('siren', this.thief.gb + ' GB stolen! Catch the thief')
+    if (move === 'dodge') this.pulse('dash', 'He dodged! Sprint after him')
     if (this.rack.advance(dt)) {
       this.servers++
       this.points += 200
@@ -568,6 +616,7 @@ export class Shift {
     if (this.phone) {
       this.lost += dt
       const a = this.phone
+      if (!a.engaged && this.t - a.started >= 3) this.engage()
       if (a.screen === 'clip') {
         this.loops.total += dt
       }
@@ -580,6 +629,10 @@ export class Shift {
         }
       }
     } else if (!this.chat) {
+      if (this.alert?.auto && this.t - this.alert.at >= 2.3 && !this.rack.slide) {
+        this.pullIn()
+        if (this.phone) return
+      }
       if (this.alert && this.t - this.alert.at > 4.65) this.dismiss()
       if (!this.alert) {
         if (this.t >= this.bonusAt) {

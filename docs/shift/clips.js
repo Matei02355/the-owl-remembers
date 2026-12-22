@@ -1,79 +1,234 @@
 import { posts, channels } from './loops.js'
+import { play } from './audio.js'
 
-const repeat = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('')
-const sticker = (x, y, text, angle = 0) =>
-  `<g transform="translate(${x} ${y}) rotate(${angle})"><rect x="-45" y="-13" width="90" height="26" rx="4" fill="#ffef82"/><text y="5" font-size="13">${text}</text></g>`
-const stripe =
-  '<path d="M0 198H320M0 228H320M0 258H320M40 171L0 250M105 171L91 260M160 171V260M215 171L229 260M280 171L320 250" stroke="#fff" opacity=".14" fill="none"/>'
-const art = {
-  board: `<g transform="translate(0 15)">
- ${stripe}
- <ellipse cx="157" cy="217" rx="135" ry="16" fill="#172043" opacity=".45"/>
- <path d="M56 116H264L303 176V199H19V176Z" fill="#c7c7cc" stroke="#201935" stroke-width="5"/>
- <path d="M56 116H264L303 176H19Z" fill="#fff3cd" stroke="#201935" stroke-width="4"/>
- <path d="M57 121H262M43 149H276" stroke="#e45144" stroke-width="3"/>
- ${repeat(5, (y) => repeat(19, (x) => `<rect x="${61 + x * 10.6 + (x - 9) * y * 0.8}" y="${125 + y * 10.9}" width="5" height="3.3" rx="1" fill="#555061"/>`))}
- <g fill="none" stroke="#251931" stroke-width="9">
- <path d="M80 159Q18 7 110 75T184 153" stroke="#e4503e"/><path d="M155 156Q132 70 230 75T261 140" stroke="#4e58bb"/>
- <path d="M112 140V82M135 139V82" stroke="#837579" stroke-width="5"/></g>
- <path d="M96 99V76A27 27 0 0 1 150 76V99H155V109H91V99Z" fill="#f04938" stroke="#221a32" stroke-width="4"/>
- <circle class="blinkLight" cx="123" cy="81" r="52" fill="#ffe075" opacity=".5"/><path d="M107 80Q107 60 124 59" stroke="#fff5a8" stroke-width="7" stroke-linecap="round" fill="none"/>
- <rect x="176" y="130" width="52" height="25" rx="5" fill="#312e43"/>
- <g class="smoke" fill="#fffaf1"><circle cx="197" cy="111" r="11"/><circle cx="184" cy="91" r="15"/><circle cx="210" cy="65" r="23"/><circle cx="187" cy="39" r="18"/></g>
- ${sticker(238, 199, 'LAB 04', -6)}</g>`,
-  cat: `<circle cx="160" cy="114" r="115" fill="#ffe47f"/>
- <path d="M17 220H304V249H17Z" fill="#aa624e" stroke="#202036" stroke-width="5"/>
- <g class="bob" stroke="#2b2132" stroke-width="5" stroke-linejoin="round">
- <path d="M65 87L53 15L114 48Q150 32 191 48L249 15L242 89C286 226 13 218 65 87Z" fill="#ffaf57"/>
- <path d="M72 69L68 38L99 57M202 57L234 38L230 69" fill="#ff7c70" stroke="none"/>
- <path d="M133 45L137 65M153 43V71M175 45L171 65" stroke="#e0712b" stroke-width="10" stroke-linecap="round"/>
- <path d="M85 97H122M180 97H217M134 121Q142 133 152 119Q164 133 173 121" fill="none" stroke-linecap="round"/>
- <path d="M140 107H164L152 117Z" fill="#452133"/>
- <path d="M90 119L30 105M85 130L23 134M217 119L277 105M222 130L284 134" stroke-width="3"/>
- <path d="M97 103V113M202 103V113" stroke="#87cbff" stroke-width="8"/>
- </g>
- <path d="M62 145Q62 135 73 135H222L232 223H72Z" fill="#686490" stroke="#231f32" stroke-width="5"/>
- <rect x="43" y="217" width="208" height="10" rx="4" fill="#9696bf" stroke="#231f32" stroke-width="4"/>
- ${sticker(145, 176, 'SEND HELP', -6)}
- <path d="M249 174H288V220H249ZM288 181Q313 183 309 197Q304 208 288 206Z" fill="#fff6d8" stroke="#362135" stroke-width="4"/>
- <path d="M258 204H279M258 192H279" stroke="#f87143" stroke-width="7"/>
- <path class="smoke" d="M264 167Q272 155 262 140T266 116M281 164Q289 155 279 140T283 116" stroke="#fff" stroke-width="5" fill="none"/>`,
-  calc: `<g transform="translate(56 12) rotate(-6 105 122)"><rect x="0" y="8" width="211" height="229" rx="23" fill="#151533"/>
- <rect width="211" height="227" rx="21" fill="#514969" stroke="#231f35" stroke-width="5"/>
- <rect x="16" y="20" width="179" height="68" rx="8" fill="#c6e8aa" stroke="#1b1b2b" stroke-width="5"/>
- <text x="54" y="41" font-size="12">sin(30)</text><text x="106" y="70" font-size="24" class="blinkLight">−0.988</text>
- ${repeat(15, (i) => `<g transform="translate(${18 + (i % 5) * 36} ${102 + Math.floor(i / 5) * 37})"><rect y="4" width="30" height="28" rx="6" fill="#26223a"/><rect width="30" height="28" rx="6" fill="${i % 5 === 4 ? '#ff8b4d' : '#fff6dc'}"/><text x="15" y="20" font-size="15">${['7', '8', '9', '÷', 'AC', '4', '5', '6', '×', '−', '1', '2', '3', '+', '='][i]}</text></g>`)}
- </g><g class="bob">${sticker(254, 51, 'RAD?!', 11)}</g>`,
-  pc: `<ellipse cx="159" cy="222" rx="140" ry="16" fill="#171438" opacity=".35"/>
- <path d="M46 190L57 34Q58 20 74 20H249Q262 20 263 34L274 190Z" fill="#c7cde5" stroke="#211a35" stroke-width="5"/>
- <rect x="69" y="34" width="181" height="139" rx="7" fill="#1e2147"/>
- <path d="M46 183H274L302 211V219H18V211Z" fill="#bcbad9" stroke="#231f39" stroke-width="5"/>
- <path d="M36 210H285" stroke="#53497a" stroke-width="4"/>
- <text x="160" y="79" style="fill:#ffb479" font-size="18">COMPILING…</text><rect x="86" y="101" width="147" height="18" rx="2" fill="#635a87"/>
- <rect class="loadBar" x="86" y="101" width="142" height="18" rx="2" fill="#93f3bb"/>
- <text class="blinkLight" x="160" y="148" font-size="18" style="fill:white">99%</text>
- <g class="bob">${sticker(248, 184, '03:47 AM', 12)}</g>`,
-  bridge: `<circle cx="155" cy="128" r="108" fill="#ffdc67"/>
- <path d="M0 147Q54 111 111 159T234 142T320 147V240H0Z" fill="#574b8e"/>
- <path d="M0 189L320 189V260H0Z" fill="#3195aa"/>
- <path d="M4 210Q24 225 44 210T84 210T124 210T164 210T204 210T244 210T284 210T324 210" fill="none" stroke="#baf4ea" stroke-width="4"/>
- <path d="M0 137H59V236H0M320 137H261V236H320" fill="#3a374e"/>
- <g class="bend"><path d="M35 135H285M35 133L75 87L119 135L161 87L202 135L245 87L285 135M75 87H245" fill="none" stroke="#822f26" stroke-width="9" stroke-linejoin="round"/>
- <path d="M35 131H285" stroke="#fd8556" stroke-width="10"/>
- <rect x="111" y="37" width="100" height="55" rx="9" fill="#302943" stroke="#17142f" stroke-width="4"/>
- <text x="161" y="72" style="fill:#ffedc5" font-size="21">40 kg</text></g>
- <g class="bob">${sticker(67, 50, 'F = ma', -10)}</g>`,
+const paths = {
+  heart:
+    'M12 21C9 18.6 1.8 14.4 1.8 8.5A5.6 5.6 0 0 1 12 5.3a5.6 5.6 0 0 1 10.2 3.2C22.2 14.4 15 18.6 12 21Z',
+  chat: 'M12 2C5.9 2 1.7 5.7 1.7 10.9c0 3.6 2 6.3 5.5 7.8L7 22.2c4.2-.8 15.3-3.1 15.3-11.3C22.3 5.7 18.1 2 12 2ZM6 10v2h2v-2zm5 0v2h2v-2zm5 0v2h2v-2z',
+  save: 'M5 4Q5 2 7 2H17Q19 2 19 4V22L12 17L5 22Z',
+  play: 'M6 3L21 12L6 21Z',
+  down: 'm4 8 8 8 8-8-2-2-6 6-6-6Z',
+  music: 'M9 5V17a4 3.6 0 1 0 2 3V9l9-2v7a4 3.6 0 1 0 2 3V2Z',
+  mute: 'M2 9h4l6-5v16l-6-5H2zm13 1 1.5-1.5L19 11l2.5-2.5L23 10l-2.5 2.5L23 15l-1.5 1.5L19 14l-2.5 2.5L15 15l2.5-2.5Z',
+  sound:
+    'M2 9h4l6-5v16l-6-5H2zm12-1 1.5-1.5q6 5.5 0 11L14 16q4-4 0-8Zm3.2-3L19 3.5q9 8.5 0 17L17.2 19q7.5-6.9 0-14Z',
+  send: 'M11 22V6l-7 7-1.7-1.7L12 1.6l9.7 9.7L20 13l-7-7v16Z',
 }
-const colors = { cat: '#795bed', board: '#fa8846', bridge: '#e56979', pc: '#9271e5', calc: '#47c0ab' }
-export function reel(feed, direction) {
-  const [handle, hook, joke, key] = posts[feed.current]
-  return `<article class="reel ${direction < 0 ? 'back' : 'up'}" style="--post:${colors[key]}">
- <div class="author"><b>${handle}</b> • ${feed.counts[feed.current % 4] && !feed.liked ? 'Liked topic · ' : ''}${channels[feed.current % 4]}</div>
- <strong>${hook}</strong>
- <svg aria-hidden="true" viewBox="0 0 320 260">${art[key]}</svg>
- <p>${joke}</p>
- <div class="reactions"><button data-action="like" aria-label="Like post" aria-pressed="${feed.liked}">♥ <span>${13 + ((feed.current * 23) % 81)}k</span></button><span>↑ Swipe or scroll</span>
- <button data-action="prevClip" aria-label="Previous post" ${feed.cursor < 1 ? 'disabled' : ''}>↑</button>
- <button data-action="more" aria-label="Next post">↓</button></div>
- </article>`
+const icon = (name) =>
+  '<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="' +
+  paths[name] +
+  '"/></svg>'
+const tracks = [
+  'Short Circuit',
+  'Piano Lab',
+  'Extra Shot',
+  'Night Drive',
+  'Layer 07',
+  'Byte Size',
+  'Office Hours',
+  'Room Tone',
+]
+const button = (name, label, content, attr = '') =>
+  `<button data-reel="${name}" aria-label="${label}" ${attr}>${content}</button>`
+const likeCount = (loops) =>
+  (116 + ((loops.current * 641 + 763) % 3769) + Number(loops.liked)).toLocaleString('en-US')
+
+export function reel(loops, dir) {
+  const id = loops.current,
+    [handle, title, caption] = posts[id],
+    saved = loops.savedId !== null
+  return `<section class="reel ${dir < 0 ? 'back' : dir > 0 ? 'ahead' : ''}" aria-label="${channels[id % 4]}">
+  <video src="shift/video/${id}.mp4" poster="shift/video/${id}.jpg" muted autoplay playsinline loop preload="auto" disablepictureinpicture aria-label="${title}"></video>
+  <div class="feedBar">
+   ${button('home', 'For You', 'For You', 'aria-pressed="' + !saved + '"')}
+   ${button('library', 'Saved clips', 'Saved', 'aria-pressed="' + saved + '"')}
+   ${button('volume', 'Unmute video', icon('mute'))}
+  </div>
+  <strong class="hook">${title}</strong>
+  <div class="byline"><b>${handle}</b><p>${caption}</p><small>${icon('music')} ${tracks[id % 8]} · Lab 07</small></div>
+  <aside class="rail">
+   <div class="profile" style="--hue:${(id * 65 + 341) % 360}">${handle[1].toUpperCase()}</div>
+   ${button('like', 'Like video', icon('heart') + '<span>' + likeCount(loops) + '</span>', 'aria-pressed="' + loops.liked + '"')}
+   ${button('comments', 'Read comments', icon('chat') + '<span>' + loops.thread.length + '</span>')}
+   ${button('save', 'Save video', icon('save') + '<span>' + (loops.saved.has(id) ? 'Saved' : 'Save') + '</span>', 'aria-pressed="' + loops.saved.has(id) + '"')}
+   <button data-action="more" aria-label="Next video">${icon('down')}<span>Next</span></button>
+  </aside>
+  <div class="mediaState" hidden>${icon('play')}</div>
+  <div class="reelHint" hidden></div>
+  <div class="scrub"><i></i></div>
+  <section class="comments" hidden aria-label="Comments">
+    <div><b></b>${button('hideComments', 'Close comments', '×')}</div>
+    <ul></ul>
+    <form><input type="text" aria-label="Your comment" maxlength="140" placeholder="Comment in this shift…" autocomplete="off"><button type="submit" aria-label="Post comment">${icon('send')}</button></form>
+  </section>
+ </section>`
+}
+
+let audible = false
+export function silenceClips() {
+  audible = false
+}
+export function attachReel(root, game) {
+  const find = (s) => root.querySelector(s),
+    control = (k) => find('[data-reel="' + k + '"]')
+  const loops = game.loops,
+    video = find('video'),
+    drawer = find('.comments'),
+    input = find('.comments input')
+  const frame = find('.reel'),
+    hintBox = find('.reelHint'),
+    progress = find('.scrub i')
+  const id = loops.current
+  function current() {
+    return frame.isConnected && game.phone?.screen === 'clip' && loops.current === id
+  }
+  let feedback,
+    tap,
+    lastTap = -Infinity
+  function hint(msg) {
+    hintBox.textContent = msg
+    hintBox.hidden = false
+    clearTimeout(feedback)
+    feedback = setTimeout(() => (hintBox.hidden = true), 1500)
+  }
+  function volume() {
+    video.muted = !audible
+    control('volume').innerHTML = icon(audible ? 'sound' : 'mute')
+    control('volume').setAttribute('aria-label', audible ? 'Mute video' : 'Unmute video')
+  }
+  function start() {
+    volume()
+    video.play().catch((err) => {
+      if (!current() || err.name === 'AbortError') return
+      if (!video.muted) {
+        audible = false
+        volume()
+        video.play().catch(() => hint('Tap to play'))
+      } else hint('Tap to play')
+    })
+  }
+  video.volume = 0.42
+  video.addEventListener('error', () => hint('Video unavailable · swipe up'))
+  video.addEventListener('pause', () => (find('.mediaState').hidden = false))
+  video.addEventListener('playing', () => (find('.mediaState').hidden = true))
+  video.addEventListener('timeupdate', () => {
+    progress.style.transform = 'scaleX(' + (video.currentTime / video.duration || 0) + ')'
+  })
+  const like = () => {
+    loops.like()
+    control('like').setAttribute('aria-pressed', String(loops.liked))
+    control('like').querySelector('span').textContent = likeCount(loops)
+    if (loops.liked) play('heart')
+  }
+  function showComments() {
+    const list = find('.comments ul')
+    find('.comments b').textContent = loops.thread.length + ' comments'
+    control('comments').querySelector('span').textContent = loops.thread.length
+    list.replaceChildren()
+    for (const [i, c] of loops.thread.entries()) {
+      const row = document.createElement('li')
+      row.innerHTML = `<i style="--hue:${(c.author.charCodeAt(0) * 35) % 360}">${c.author[0]}</i><div><b>${c.author}</b><p></p>${c.mine ? button('remove', 'Delete your comment', 'Delete') : button('reply', 'Reply to ' + c.author, 'Reply')}</div>${button('react', 'Like comment', icon('heart') + '<span>' + (c.hearts + Number(c.liked)) + '</span>', 'aria-pressed="' + c.liked + '"')}`
+      row.querySelector('p').textContent = c.text
+      row.querySelector('[data-reel=react]').onclick = () => {
+        c.liked = !c.liked
+        showComments()
+      }
+      if (c.mine)
+        row.querySelector('[data-reel=remove]').onclick = () => {
+          loops.thread.splice(i, 1)
+          showComments()
+        }
+      else
+        row.querySelector('[data-reel=reply]').onclick = () => {
+          input.value = '@' + c.author + ' '
+          input.focus()
+        }
+      list.append(row)
+    }
+    drawer.hidden = false
+  }
+  find('.comments form').onsubmit = (e) => {
+    e.preventDefault()
+    if (!current() || !loops.post(input.value)) return
+    input.value = ''
+    input.blur()
+    showComments()
+    find('.comments ul').scrollTop = 0
+    play('click')
+  }
+  frame.addEventListener('click', (e) => {
+    const name = e.target.closest('[data-reel]')?.dataset.reel
+    if (!name || !current()) return
+    if (name !== 'volume') game.engage()
+    switch (name) {
+      case 'like':
+        like()
+        break
+      case 'comments':
+        showComments()
+        break
+      case 'hideComments':
+        drawer.hidden = true
+        break
+      case 'save': {
+        loops.bookmark()
+        const saved = loops.saved.has(id)
+        control('save').setAttribute('aria-pressed', String(saved))
+        control('save').querySelector('span').textContent = saved ? 'Saved' : 'Save'
+        hint(saved ? 'Saved for this shift' : 'Removed from Saved')
+        break
+      }
+      case 'library':
+        if (!loops.saved.size) hint('Tap the bookmark to save a clip')
+        else loops.savedId = [...loops.saved].at(-1)
+        break
+      case 'home':
+        loops.savedId = null
+        break
+      case 'volume':
+        audible = !audible
+        volume()
+        if (video.paused) start()
+        break
+    }
+  })
+  start()
+  return {
+    tap() {
+      const t = performance.now()
+      if (t - lastTap < 300) {
+        clearTimeout(tap)
+        lastTap = -Infinity
+        game.engage()
+        if (!loops.liked) like()
+        const heart = document.createElement('div')
+        heart.className = 'popHeart'
+        heart.innerHTML = icon('heart')
+        frame.querySelector('.popHeart')?.remove()
+        frame.append(heart)
+        heart.onanimationend = () => heart.remove()
+      } else {
+        lastTap = t
+        tap = setTimeout(() => {
+          if (current() && drawer.hidden) {
+            if (video.paused) start()
+            else video.pause()
+          }
+        }, 300)
+      }
+    },
+    pause() {
+      clearTimeout(tap)
+      const resume = !video.paused
+      video.pause()
+      return resume ? start : null
+    },
+    dispose() {
+      clearTimeout(tap)
+      clearTimeout(feedback)
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
+    },
+  }
 }

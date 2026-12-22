@@ -1,4 +1,4 @@
-import { distance, waypoint, stations } from './floor.js'
+import { distance, waypoint, stations, lineClear } from './floor.js'
 
 // Each chassis takes two DIMMs. Sums of different powers of two have one
 // decomposition. The two requirements never compete for the same size.
@@ -76,25 +76,67 @@ export class Thief {
     this.stolen = false
     this.side = side
     this.hidden = false
-    this.speed = 2.06
+    this.speed = 2.98
+    this.dash = 0
+    this.dodges = 0
+    this.wind = 0
+    this.remaining = 6.9
     this.path = [{ x: 0, z: 0 }, waypoint(stations[3])]
     this.gb = rack.targets[0] >= 64 ? 64 : rack.targets[0] >= 32 ? 32 : 16
-    this.remaining = (distance(this, this.path[0]) + distance(this.path[0], this.path[1])) / this.speed + 1.5
   }
   get label() {
     return this.stolen ? 'Recover ' + this.gb + ' GB of RAM' : 'Stop the RAM thief'
   }
-  advance(dt) {
+  canTag(player) {
+    if (this.dash > 0.36 || distance(this, player) > 2.38 || !lineClear(this, player)) return false
+    const bearing = Math.atan2(this.x - player.x, player.z - this.z)
+    return Math.cos(bearing - player.yaw) > 0.55 || distance(this, player) < 0.75
+  }
+  escape() {
+    // Loop from the uplink, through the cross aisle, around a different
+    // bank each lap. Pause at the blind corner, then break for open floor.
+    const x = -this.side * 7.32
+    this.path = [
+      { x: 0, z: 0 },
+      { x, z: 0 },
+      { x, z: -9.75, rest: true },
+      { x: 0, z: -9.75 },
+      { x: 0, z: 0 },
+      { x: -x, z: 0 },
+      { x: -x, z: 9.75, rest: true },
+      waypoint(stations[3]),
+    ]
+    this.side *= -1
+  }
+  advance(dt, player) {
     this.remaining = Math.max(0, this.remaining - dt)
-    if (!this.stolen && this.remaining <= 0) {
+    this.dash = Math.max(0, this.dash - dt)
+    this.wind = Math.max(0, this.wind - dt)
+    if (!this.stolen && this.remaining === 0) {
       this.stolen = true
-      this.speed = 2.91
-      this.path = [
-        { x: 0, z: 0 },
-        { x: -this.side * 7.32, z: 0 },
-        { x: -this.side * 7.32, z: -8.45 },
-      ]
-      return true
+      this.dash = 0
+      this.dodges = 1
+      this.wind = 0
+      this.speed = 3.48
+      this.escape()
+      return 'stolen'
+    }
+    if (this.hidden && this.wind > 0) return
+    this.hidden = false
+    if (!this.path.length && this.stolen) this.escape()
+    const near = distance(this, player) < 4.8 && lineClear(this, player)
+    let event
+    if (near && !this.wind && this.path.length && this.dodges < (this.stolen ? 2 : 1)) {
+      if (!this.stolen) {
+        // Fake toward one side of the aisle and accelerate past the player.
+        const s = player.x > 0 ? -1 : 1
+        const flank = { x: s * 1.72, z: Math.min(8.6, Math.max(1.33, this.z + 2.7)) }
+        if (lineClear(this, flank)) this.path = [flank, waypoint(stations[3])]
+      }
+      this.dash = 0.88
+      this.wind = 2.15
+      this.dodges++
+      event = 'dodge'
     }
     const to = this.path[0]
     if (to) {
@@ -102,14 +144,18 @@ export class Thief {
         dz = to.z - this.z
       const d = Math.hypot(dx, dz)
       this.facing = Math.atan2(dx, dz)
-      const u = Math.min(1, (this.speed * dt) / Math.max(0.0001, d))
+      const u = Math.min(1, ((this.dash ? 6.7 : this.speed) * dt) / Math.max(0.0001, d))
       this.x += dx * u
       this.z += dz * u
-      if (u === 1) this.path.shift()
-    } else {
-      this.facing = 0
-      this.hidden = this.stolen
-    }
-    return false
+      if (u === 1) {
+        this.path.shift()
+        if (to.rest) {
+          this.hidden = true
+          this.wind = 1.4
+          this.facing = Math.atan2(player.x - this.x, player.z - this.z)
+        }
+      }
+    } else this.facing = 0
+    return event
   }
 }

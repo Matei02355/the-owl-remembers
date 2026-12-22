@@ -5,22 +5,27 @@ import { answer } from '../docs/shift/radio.js'
 import { route, stations, lineClear, waypoint, walk } from '../docs/shift/floor.js'
 import { Planner } from '../docs/shift/dispatch.js'
 
+// The simulated student closes takeovers and sprints during a chase.
+function playFor(g, dt, input) {
+  g.advance(dt, input)
+  if (g.phone?.forced) g.closePhone()
+}
 function moveTo(g, i) {
   const dest = waypoint(stations[i])
   for (let n = 0; n < 800 && g.nearby !== i && !g.done; n++) {
     const p = g.player,
       q = route(p, dest)[0]
     p.yaw = Math.atan2(q.x - p.x, p.z - q.z)
-    g.advance(0.05, { z: 1 })
+    playFor(g, 0.05, { z: 1 })
   }
   assert.equal(g.nearby, i)
 }
 function chase(g) {
-  for (let k = 0; k < 450 && !g.canCatch && !g.done; k++) {
+  for (let k = 0; k < 520 && !g.canCatch && !g.done; k++) {
     const p = g.player,
       q = route(p, waypoint(g.target))[0]
     p.yaw = Math.atan2(q.x - p.x, p.z - q.z)
-    g.advance(0.045, { z: 1 })
+    playFor(g, 0.045, { z: 1, fast: true })
   }
   assert.ok(g.canCatch)
   assert.ok(g.interact())
@@ -38,12 +43,12 @@ function install(g) {
       .filter(([gb], i, all) => all.findIndex(([size]) => size === gb) === i)
     assert.equal(pair.length, 2)
     for (const [, idx] of pair) {
-      g.advance(0.58)
+      playFor(g, 0.58)
       g.solve(idx)
     }
     assert.equal(r.ready, true)
     assert.equal(g.mount(), true)
-    g.advance(0.9)
+    playFor(g, 0.9)
     assert.equal(r.mounted, s + 1)
   }
   assert.equal(g.panel, -1)
@@ -57,19 +62,19 @@ function solve(g, i) {
   if (i === 0)
     for (let k = 0; k < 3; k++) {
       g.solve(k)
-      g.advance(0.4)
+      playFor(g, 0.4)
       g.solve(b.pool.indexOf(k) + 3)
     }
   if (i === 1) {
     for (let k = 0; k < 4; k++)
       if ((b.watts / 10) & (b.weights[k] / 10)) {
-        g.advance(0.6)
+        playFor(g, 0.6)
         g.solve(k)
       }
   }
   if (i === 2) {
     for (let k = 0; k < 250 && g.panel === 2 && !g.done; k++) {
-      g.advance(0.045)
+      playFor(g, 0.045)
       if (Math.abs(b.gauge - g.window) < b.span * 0.7) g.solve(0)
     }
   }
@@ -115,7 +120,7 @@ test('daily loadout and feedback are isolated from the local profile', () => {
 })
 test('a personal ping can lead from one reply into Loops and a real stack game. Lost time is elapsed time', () => {
   const g = new Shift()
-  g.advance(2.3, { z: 1 })
+  playFor(g, 2.3, { z: 1 })
   const pos = { ...g.player }
   g.check()
   g.more()
@@ -124,33 +129,33 @@ test('a personal ping can lead from one reply into Loops and a real stack game. 
   g.openApp('game')
   assert.equal(g.phone.screen, 'game')
   const left = g.left
-  g.advance(0.68, { x: 1 })
+  playFor(g, 0.68, { x: 1 })
   g.more()
   assert.equal(g.phone.blocks.length, 2)
   assert.equal(g.player.x, pos.x)
   assert.equal(g.player.z, pos.z)
   assert.ok(Math.abs(g.lost - (left - g.left)) < 0.001)
   g.closePhone()
-  g.advance(0.1, { x: 1 })
+  playFor(g, 0.1, { x: 1 })
   assert.notEqual(g.player.x, pos.x)
   assert.equal(g.high, 1)
 })
 test('quiet mode filters personal pings and preserves useful cooling offers', () => {
   const g = new Shift()
-  g.advance(2.3, { z: 1 })
+  playFor(g, 2.3, { z: 1 })
   assert.ok(g.alert)
   g.quiet()
   assert.equal(g.alert, null)
   assert.equal(g.quiet(), false)
-  g.advance(13)
+  playFor(g, 13)
   assert.ok(g.blocked >= 2)
   assert.equal(g.alert.work, true)
   const h = g.heat
   g.check()
   assert.equal(g.heat, h - 12)
-  g.advance(15)
+  playFor(g, 15)
   assert.equal(g.quiet(), false)
-  g.advance(1.01)
+  playFor(g, 1.01)
   assert.ok(g.quiet())
 })
 test('the notification policy updates per context, explores unseen categories, and survives reload', () => {
@@ -180,10 +185,10 @@ test('dispatch moves Bit to the actual cabinet and uses only one charge', () => 
   const where = { ...g.bot }
   assert.match(answer('Can you fix power?', g), /flying to Power/)
   assert.equal(g.status[1], 3)
-  g.advance(1)
+  playFor(g, 1)
   assert.notDeepEqual(g.bot, where)
   assert.equal(g.dispatch(0), false)
-  g.advance(11)
+  playFor(g, 11)
   assert.equal(g.status[1], 2)
   assert.equal(g.planner.count[1], 0)
   assert.equal(g.dispatch(2), false)
@@ -201,7 +206,7 @@ test('manual repair updates the planner. A bad cable heats the core, but a hint 
   g.solve(b.pool.indexOf(1) + 3)
   assert.equal(g.heat, h + 3)
   assert.equal(g.mistakes, 1)
-  g.advance(9)
+  for (let n = 0; n < 90; n++) playFor(g, 0.1)
   for (let i = 0; i < 3; i++) {
     g.solve(i)
     g.solve(b.pool.indexOf(i) + 3)
@@ -236,10 +241,10 @@ test('overheating, drained batteries and timeouts all end play and freeze the re
     const g = new Shift()
     if (reason === 'time') g.left = 1
     if (reason === 'heat') g.heat = 99.5
-    g.advance(92, { start: true })
+    playFor(g, 92, { start: true })
     assert.equal(g.done, reason)
     const t = g.t
-    g.advance(2, { x: 1 })
+    playFor(g, 2, { x: 1 })
     assert.equal(g.t, t)
   }
 })
@@ -256,14 +261,14 @@ test('Overtime banks a backup then renews the board and drone, and increases the
 })
 test('free chat suspends the shift. Radio time slows for typing', () => {
   const g = new Shift()
-  g.advance(0.3, { z: 1 })
+  playFor(g, 0.3, { z: 1 })
   const t = g.t
   g.chat = true
   g.free = true
-  g.advance(25)
+  playFor(g, 25)
   assert.equal(g.t, t)
   g.free = false
-  g.advance(3)
+  playFor(g, 3)
   assert.ok(Math.abs(g.t - t - 0.51) < 0.01)
 })
 test('the thief can be intercepted, and uploading requires both machines even after an interception', () => {
@@ -298,18 +303,22 @@ test('scrolling through the theft costs real time, and the escaped thief is stil
     assert.ok(g.rack.sticks.includes(gb))
     assert.ok(g.rack.target & gb)
     g.openPhone(1, true)
-    const before = g.left
-    g.advance(21)
-    assert.ok(g.thief.stolen && g.thief.hidden)
-    assert.ok(Math.abs(g.loops.total - 21) < 0.001 && Math.abs(before - g.left - 21) < 0.001)
+    const before = g.left,
+      watched = g.loops.total
+    playFor(g, 21)
+    assert.ok(g.thief.stolen && g.thief.path.length > 0)
+    assert.ok(Math.abs(g.loops.total - watched - 21) < 0.001 && Math.abs(before - g.left - 21) < 0.001)
     assert.equal(g.upload(), false)
     g.quiet()
     assert.equal(g.phone, null)
     solve(g, i % 2 ? 2 : 1)
     moveTo(g, 3)
-    assert.equal(g.interact(), false)
+    // The escape loop can bring him back to the uplink. E can tag him
+    // there, but even then it must not also open the cabinet.
+    const withinReach = g.canCatch
+    assert.equal(g.interact(), withinReach)
     assert.equal(g.panel, -1)
-    chase(g)
+    if (!withinReach) chase(g)
     assert.equal(g.recovered, 1)
     assert.equal(g.saved, 0)
     moveTo(g, 3)
@@ -337,7 +346,7 @@ test('Loops supports returning, likes, sustained scrolling and putting the phone
     g.swipe(1)
     assert.ok(g.loops.current >= 0 && !recent.includes(g.loops.current))
   }
-  g.advance(4)
+  playFor(g, 4)
   assert.equal(g.planner.elapsed[0], 0)
   g.closePhone()
   assert.equal(g.board.wire, 1)
@@ -371,4 +380,130 @@ test('a pending or off-site upload cannot bypass the lab and Bit can explain the
   install(h)
   assert.equal(h.round, 1)
   assert.equal(h.upload(), false)
+})
+
+test('a preview pulls the phone into view, and a quick dismissal preserves the quiet bonus', () => {
+  const g = new Shift()
+  g.advance(2.2, { start: true })
+  const { ctx, index, auto } = g.alert
+  assert.equal(auto, 'clip')
+  g.advance(2.35)
+  assert.equal(g.phone.screen, 'clip')
+  assert.equal(g.pulls, 1)
+  assert.equal(g.opened, 0)
+  assert.deepEqual(g.feed.rows[ctx][index], [0, 0])
+  const z = g.player.z
+  g.advance(1.7, { z: 1 })
+  assert.equal(g.player.z, z)
+  g.closePhone()
+  assert.equal(g.resisted, 1)
+  assert.equal(g.opened, 0)
+  assert.deepEqual(g.feed.rows[ctx][index], [0, 1])
+  g.advance(23)
+  assert.equal(g.phone.screen, 'game')
+  assert.equal(g.pulls, 2)
+  assert.equal(g.opened, 1)
+  assert.ok(g.lost > 5)
+  g.quiet()
+  g.advance(9)
+  assert.equal(g.phone, null)
+  assert.equal(g.resisted, 1)
+  assert.ok(g.blocked > 0)
+})
+test('swiping or waiting counts once, and closing a takeover returns to the same patch', () => {
+  const g = new Shift()
+  moveTo(g, 0)
+  g.interact()
+  g.solve(0)
+  g.advance(1)
+  assert.equal(g.phone.screen, 'clip')
+  const { ctx, index } = g.phone.forced
+  g.swipe(1)
+  g.advance(4.5)
+  assert.deepEqual(g.feed.rows[ctx][index], [1, 1])
+  assert.equal(g.opened, 1)
+  g.closePhone()
+  assert.equal(g.panel, 0)
+  assert.equal(g.board.wire, 0)
+  g.solve(g.board.pool.indexOf(0) + 3)
+  assert.equal(g.board.links.length, 1)
+})
+test('dismiss, Quiet, the radio, work alerts and installing protect against forced opens', () => {
+  const g = new Shift()
+  g.advance(2.3, { start: true })
+  g.dismiss()
+  g.advance(3)
+  assert.equal(g.phone, null)
+  g.quiet()
+  g.advance(9.8)
+  assert.equal(g.alert.work, true)
+  assert.equal(g.alert.auto, null)
+  g.advance(4)
+  assert.equal(g.phone, null)
+  const h = new Shift()
+  h.advance(2.25, { start: true })
+  h.chat = true
+  h.advance(18)
+  assert.equal(h.phone, null)
+  h.chat = false
+  h.rack.slide = 0.005
+  h.advance(0.4)
+  assert.equal(h.phone, null)
+  h.quiet()
+  h.advance(0.5)
+  assert.equal(h.phone, null)
+})
+test('saved clips keep likes and comments by post and are private to the run', () => {
+  const g = new Shift()
+  g.openPhone(1, true)
+  const l = g.loops
+  assert.equal(l.post('   '), false)
+  assert.ok(l.post(' first! '))
+  l.like()
+  l.bookmark()
+  g.swipe(1)
+  l.bookmark()
+  l.savedId = 0
+  assert.equal(l.thread[0].text, 'first!')
+  assert.ok(l.liked)
+  g.swipe(-1)
+  assert.equal(l.current, 1)
+  l.bookmark()
+  assert.equal(l.current, 0)
+  l.bookmark()
+  assert.equal(l.savedId, null)
+  assert.equal(l.current, 1)
+  g.swipe(-1)
+  assert.equal(l.thread[0].text, 'first!')
+  const other = new Shift()
+  other.openPhone(1, true)
+  assert.equal(other.loops.thread.length, 3)
+  assert.equal(other.loops.likes.size, 0)
+})
+test('a thief jukes at close range and cannot be grabbed from behind or mid-dash', () => {
+  const g = new Shift()
+  solve(g, 0)
+  solve(g, 1)
+  const t = g.thief
+  const player = { x: t.x - t.side * 1.6, z: t.z, yaw: (-t.side * Math.PI) / 2 }
+  assert.equal(t.canTag(player), false)
+  player.yaw *= -1
+  assert.equal(t.canTag(player), true)
+  assert.equal(t.advance(0.025, player), 'dodge')
+  assert.equal(t.canTag(player), false)
+  assert.equal(t.dodges, 1)
+  // Miss the first interception. Check more than two full laps, including
+  // blind turns and rests, and make sure no route cuts through a cabinet.
+  const far = { x: 0, z: -10.5, yaw: 0 }
+  let rests = 0,
+    steps = 0
+  for (let n = 0; n < 3100; n++) {
+    const prev = { x: t.x, z: t.z }
+    const rested = t.hidden
+    t.advance(0.025, far)
+    if (t.hidden && !rested) rests++
+    if (t.stolen && t.path.length) steps++
+    assert.ok(lineClear(prev, t))
+  }
+  assert.ok(t.stolen && steps > 2700 && rests >= 4)
 })

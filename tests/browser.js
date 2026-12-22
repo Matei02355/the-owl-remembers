@@ -35,11 +35,37 @@ const until = async (s, word) => $(s).filter({ hasText: word }).first().waitFor(
 const shot = async (n) => {
   if (dest) await page.screenshot({ path: dest + '/' + n + '.jpg', quality: 94 })
 }
-const go = async (name) => {
-  await page.keyboard.down('w')
-  await until('.use', name)
-  await page.waitForTimeout(210)
-  await page.keyboard.up('w')
+// Watch the HUD like a player. A forced phone clears held keys, so
+// explicitly close it and start moving again on the next frame.
+const putAway = async () => {
+  if (await $('#phone').isVisible()) {
+    await press('Escape')
+    await $('#phone').waitFor({ state: 'hidden' })
+    return true
+  }
+  return false
+}
+const go = async (name, hunt = false) => {
+  const end = Date.now() + 24000
+  while (Date.now() < end) {
+    if (hunt) await page.keyboard.down('Shift')
+    await page.keyboard.down('w')
+    await page.locator('.use:visible,#phone:not([hidden])').first().waitFor()
+    if (await putAway()) {
+      await page.keyboard.up('w')
+      await page.keyboard.up('Shift')
+      continue
+    }
+    if (hunt ? await $('.catch').isVisible() : await $('.use').filter({ hasText: name }).isVisible()) {
+      if (!hunt) await page.waitForTimeout(165)
+      await page.keyboard.up('w')
+      await page.keyboard.up('Shift')
+      if (await putAway()) continue
+      return
+    }
+    await page.waitForTimeout(35)
+  }
+  throw Error('Could not reach ' + name)
 }
 try {
   page = await open()
@@ -58,17 +84,17 @@ try {
   await press('f')
   await press('f')
   await until('.reel', 'smoke')
-  await page.waitForTimeout(330)
+  await page.waitForFunction(() => document.querySelector('.reel video')?.currentTime > 0.25)
   await shot('feed')
   await $('.reel').hover()
   await page.mouse.wheel(0, 200)
   await until('.reel', '11:58')
-  await act('like')
+  await click('[data-reel=like]')
   await press('ArrowUp')
   await until('.reel', 'smoke')
   await press('ArrowDown')
   await until('.reel', '11:58')
-  assert.equal(await $('[data-action="like"]').getAttribute('aria-pressed'), 'true')
+  assert.equal(await $('[data-reel="like"]').getAttribute('aria-pressed'), 'true')
   await click('[data-app=game]')
   await until('.device', 'Drop block')
   await shot('phone')
@@ -131,15 +157,16 @@ try {
     await press('Escape')
     await until('#goal', 'Recover')
     await page.waitForTimeout(8800)
+    await putAway()
     await shot('escaped')
   }
-  await page.keyboard.down('w')
-  await $('.catch').waitFor()
-  await page.keyboard.up('w')
-  await shot('catch')
+  await go('thief', true)
   if (process.env.RECOVERY) await until('.catch', 'Recover')
   await press('e')
+  await shot('catch')
   await until('#goal', 'Install servers')
+  if (await putAway()) await page.waitForTimeout(100)
+  await press('q')
   await go('Install')
   await press('e')
   await $('.dimms').waitFor()
@@ -184,6 +211,7 @@ try {
     await click('[data-start="' + mode + '"]')
     await until('#eyebrow', mode === 'daily' ? 'Daily' : 'Overtime')
     if (mode === 'daily') {
+      await press('q')
       await press('r')
       await go('Open')
     } else {
@@ -200,6 +228,7 @@ try {
   await $('#radio input').fill('Show power')
   await press('Enter')
   await press('Escape')
+  await press('q')
   await press('r')
   await go('Power')
   await press('e')
@@ -244,6 +273,9 @@ try {
     await cdp.detach()
   } else await $('.reel [data-action=more]').tap()
   await until('.reel', '11:58')
+  await $('[data-reel=comments]').tap()
+  await shot('touch-comments')
+  await $('[data-reel=hideComments]').tap()
   await $('.device .leave').first().tap()
   await $('#talk').tap()
   await until('#thread', 'charge')
@@ -269,6 +301,69 @@ try {
     await $('#stick').tap({ position: { x: pad.width * 0.5, y: pad.height * 0.16 } })
     console.log('Touch radio, Quiet and joystick tap passed')
   }
+  await page.close()
+  page = await open()
+  await click('#play')
+  await page.keyboard.down('w')
+  await until('.takeover', 'Loops')
+  await page.keyboard.up('w')
+  await shot('warning')
+  await until('.phoneTime', 'resist')
+  await page.waitForFunction(() => document.querySelector('.reel video')?.currentTime > 0.25)
+  assert.ok(await $('video').evaluate((v) => v.muted && v.loop && !v.paused && v.videoHeight > v.videoWidth))
+  await shot('forced')
+  await press('Escape')
+  await until('#toast', 'Resisted')
+  await press('p')
+  await until('.reel', '11:58')
+  await page.waitForFunction(() => document.querySelector('.reel video')?.currentTime > 0.25)
+  const clip = await $('video').elementHandle()
+  await click('[data-reel=volume]')
+  assert.equal(await $('video').evaluate((v) => v.muted), false)
+  await click('[data-reel=volume]')
+  await $('.reel').dblclick()
+  await $('[data-reel=like][aria-pressed=true]').waitFor()
+  await $('.reel').click()
+  await $('.mediaState').waitFor()
+  await $('.reel').click()
+  await $('.mediaState').waitFor({ state: 'hidden' })
+  await click('[data-reel=save]')
+  await click('[data-reel=comments]')
+  await $('.comments [data-reel=react]').first().click()
+  await $('.comments [data-reel=reply]').first().click()
+  assert.match(await $('.comments input').inputValue(), /^@Eli /)
+  await $('.comments input').fill('')
+  await click('.comments input')
+  const comment = 'PFTQW <b>my new TA</b>'
+  await page.keyboard.type(comment)
+  await press('Enter')
+  assert.equal(await $('.comments li p').first().textContent(), comment)
+  assert.equal(await $('.comments li p b').count(), 0)
+  assert.ok(await clip.evaluate((v) => v.isConnected && !v.paused))
+  await shot('comments')
+  await click('[data-reel=hideComments]')
+  await press('ArrowDown')
+  await until('.reel', 'fluid mechanics')
+  await click('[data-reel=library]')
+  await until('.reel', '11:58')
+  await click('[data-reel=comments]')
+  await until('.comments', comment)
+  assert.equal(await $('.comments [data-reel=react][aria-pressed=true]').count(), 1)
+  await click('[data-reel=remove]')
+  await until('.comments', '3 comments')
+  await click('[data-reel=hideComments]')
+  await click('[data-reel=save]')
+  await until('.reel', 'fluid mechanics')
+  const last = await $('video').elementHandle()
+  await press('Escape')
+  assert.ok(await last.evaluate((v) => !v.isConnected && v.paused))
+  await $('.takeover').filter({ hasText: 'Stack' }).waitFor({ timeout: 30000 })
+  await until('.device', 'Drop block')
+  await shot('forced-stack')
+  await press('q')
+  await $('#phone').waitFor({ state: 'hidden' })
+  await until('#quiet', 'Work only')
+  console.log('Autoplay and close, comments, saves, double tap, pause, Stack takeover and Quiet passed')
   assert.deepEqual(err, [])
   console.log('PASS. No uncaught exceptions or HTTP errors.')
 } catch (e) {

@@ -8,6 +8,8 @@ const types = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css',
   '.js': 'text/javascript',
+  '.jpg': 'image/jpeg',
+  '.mp4': 'video/mp4',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
@@ -20,10 +22,27 @@ createServer(async (req, res) => {
     if (path + sep === root) path = resolve(root, 'index.html')
     if (!path.startsWith(root)) throw new Error('Invalid path')
     const body = await readFile(path)
-    res.writeHead(200, {
+    const headers = {
       'Content-Type': types[extname(path)] || 'application/octet-stream',
       'Cache-Control': 'no-store',
-    })
+      'Accept-Ranges': 'bytes',
+    }
+    const match = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
+    if (match) {
+      const start = Number(match[1]),
+        end = match[2] ? Math.min(Number(match[2]), body.length - 1) : body.length - 1
+      if (start > end) {
+        res.writeHead(416, { 'Content-Range': 'bytes */' + body.length })
+        return res.end()
+      }
+      res.writeHead(206, {
+        ...headers,
+        'Content-Range': 'bytes ' + start + '-' + end + '/' + body.length,
+        'Content-Length': end - start + 1,
+      })
+      return res.end(body.subarray(start, end + 1))
+    }
+    res.writeHead(200, { ...headers, 'Content-Length': body.length })
     res.end(body)
   } catch {
     res.writeHead(404)

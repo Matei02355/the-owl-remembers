@@ -97,9 +97,9 @@ export function makeBandit(scene) {
     root.visible = !!a
     if (!a) return
     const p = g.player,
-      running = !!a.path.length,
+      running = !!a.path.length && !a.hidden,
       t = g.t
-    const phase = t * (a.stolen ? 14 : 10)
+    const phase = t * (a.dash ? 22 : a.stolen ? 15 : 12)
     const bounce = running ? Math.abs(Math.cos(phase)) * 0.086 : Math.sin(t * 5) * 0.016
     const turn = Math.atan2(p.x - a.x, p.z - a.z)
     const dir = running ? a.facing : turn

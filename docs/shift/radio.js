@@ -51,7 +51,7 @@ export function answer(raw, g) {
       (g.thief.stolen
         ? 'He took ' + g.thief.gb + ' GB of RAM. '
         : 'You have ' + Math.ceil(g.thief.remaining) + ' seconds to stop the theft. ') +
-      'Follow the red arrows. R guides you while you walk forward. Use E up close to catch him.'
+      'R guides you. Sprint with Shift + W past his dodge. Face him and press E up close to catch him.'
     )
   }
   if (
@@ -78,7 +78,7 @@ export function answer(raw, g) {
       f.total.toFixed(1) +
       's in Loops across ' +
       f.history.length +
-      ' posts. Likes nudge the next choices. P opens it, Esc puts it away and Q filters personal alerts.'
+      ' posts. P opens Loops. Q blocks takeovers for 18s. Close a takeover with Esc within 3s before interacting to resist it.'
     )
   }
   if (matches(s, 'best plan|suggest|recommend|optimal|plan the shift|which job|which repair|plan')) {
@@ -105,7 +105,7 @@ export function answer(raw, g) {
       ['a walk', 'repairs', 'the final dash'][a.ctx] +
       ', the feed chose ' +
       sources[a.index] +
-      '. You opened ' +
+      '. You engaged with ' +
       hits +
       ' of ' +
       n +

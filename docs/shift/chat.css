@@ -247,169 +247,480 @@
   background: linear-gradient(140deg, #2c243e, #8656b7);
   color: white;
 }
+.alert .takeover {
+  font-size: 0.88em;
+  color: #ab1943;
+  font-weight: 750;
+}
+.alert:has(.takeover) em {
+  background: #ff3262;
+}
+#phone .device:has(.reelWell) {
+  width: min(23.4em, 94vw, 48dvh);
+  height: min(95dvh, 48em);
+  padding: 0.24em 0.31em 0.63em;
+  gap: 0.28em;
+  background: #101115;
+  overflow: hidden;
+}
+.device:has(.reelWell) nav {
+  background: none;
+  padding: 0 0.4em 0.18em;
+  gap: 0.18em;
+}
+.device:has(.reelWell) nav button {
+  padding: 0.44em 0.12em;
+  font-size: 1.04em;
+  border-radius: 0.64em;
+}
+.device:has(.reelWell) nav button[aria-pressed='true'] {
+  background: #303037;
+}
+.device:has(.reelWell) nav button[aria-pressed='true']::before {
+  content: '';
+  width: 0.44em;
+  height: 0.44em;
+  border-radius: 50%;
+  background: #ff395e;
+  margin-right: 0.4em;
+}
+.device:has(.reelWell) .phoneExit {
+  margin: 0 0.44em;
+  gap: 0.45em;
+}
+.device:has(.reelWell) .leave {
+  padding: 0.68em 0.19em;
+  min-height: 2.86em;
+  font-size: 0.95em;
+}
+.device:has(.reelWell) .phoneTime {
+  font-size: 0.89em;
+}
+.device:has(.reelWell) .phoneExit kbd {
+  font-size: 0.76em;
+}
 .reelWell {
   touch-action: none;
-  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+  background: #08090b;
+  isolation: isolate;
 }
 .reel {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto auto;
-  width: 100%;
-  height: 100%;
-  background:
-    radial-gradient(ellipse at 38% 42%, #ffffff44, transparent 58%),
-    linear-gradient(transparent 46%, #171125 100%), var(--post);
-  padding: 1.05em 1.07em 0.7em;
-  position: relative;
-  animation: swiped 0.23s ease-out;
+  position: absolute;
+  inset: 0;
+  color: white;
   overflow: hidden;
+  font:
+    500 1em/1.26 -apple-system,
+    BlinkMacSystemFont,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  text-shadow: 0 1px 5px #000b;
 }
-.reel.back {
-  animation-name: swipedBack;
-}
-.reel strong {
-  line-height: 1.13;
-  font-size: 1.47em;
-  letter-spacing: -0.03em;
-  text-shadow: 0 0.07em 0.12em #28132755;
-  padding-top: 0.45em;
-  font-weight: 900;
-}
-.reel .author {
-  font-size: 0.9em;
-  line-height: 1.22;
-  color: #fff;
-  text-shadow: 0 1px 3px #24132e99;
-}
-.reel p {
-  font-size: 1.05em;
-  font-weight: 700;
-  line-height: 1.27;
-  color: #fff;
-  margin: 0.12em 0 0.5em;
-}
-.reel svg {
-  width: 100%;
+.reel video,
+.reel::after {
+  position: absolute;
+  inset: 0;
   height: 100%;
-  min-height: 0;
-  overflow: hidden;
+  width: 100%;
+  object-fit: cover;
   pointer-events: none;
 }
-.reel svg text {
-  font: 900 15px Mono;
-  fill: #241b2f;
-  text-anchor: middle;
+.reel::after {
+  content: '';
+  z-index: 0;
+  background: linear-gradient(
+    180deg,
+    #0b0c12a3,
+    transparent 27%,
+    transparent 50%,
+    #05050642 65%,
+    #060609e6 100%
+  );
 }
-.reel .reactions {
-  border-top: 1px solid #fff4;
+.reel > *:not(video) {
+  z-index: 1;
+  position: absolute;
+}
+.reelWell:has(.reel.dragging) {
+  background: #15161e;
+}
+.reel.dragging {
+  transition: none;
+  animation: none;
+}
+.reel.ahead {
+  animation: nextUp 0.21s ease-out;
+}
+.reel.back {
+  animation: previousDown 0.21s ease-out;
+}
+@keyframes nextUp {
+  from {
+    transform: translateY(90%);
+  }
+}
+@keyframes previousDown {
+  from {
+    transform: translateY(-90%);
+  }
+}
+.reel button {
+  color: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 700;
+  text-shadow: inherit;
+  touch-action: manipulation;
+}
+.reel button:hover {
+  opacity: 0.83;
+}
+.reel svg {
+  width: 1.88em;
+  height: 1.88em;
+  display: block;
+  filter: drop-shadow(0 1px 2px #0005);
+}
+.reel .feedBar {
+  top: 0.42em;
+  left: 0.4em;
+  right: 0.4em;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1em;
+  font-size: 0.97em;
+}
+.feedBar button {
+  padding: 0.6em 0;
+  opacity: 0.76;
+  position: relative;
+}
+.feedBar [aria-pressed='true'] {
+  opacity: 1;
+}
+.feedBar [aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 0.22em;
+  left: 25%;
+  width: 50%;
+  height: 0.18em;
+  border-radius: 0.22em;
+  background: white;
+}
+.feedBar button:last-child {
+  position: absolute;
+  right: 0.35em;
+  opacity: 1;
+  padding: 0.42em;
+  background: #0005;
+  border-radius: 50%;
+}
+.feedBar button:last-child svg {
+  width: 1.26em;
+  height: 1.26em;
+}
+.reel .hook {
+  top: 16%;
+  left: 7%;
+  right: 7%;
+  text-align: center;
+  font-size: 1.42em;
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  -webkit-text-stroke: 0.13em #090910;
+  paint-order: stroke fill;
+  text-shadow:
+    0 0.09em 0 #111,
+    0 0.16em 0.4em #08080871;
+}
+.reel .byline {
+  left: 0.94em;
+  bottom: 1.28em;
+  right: 4.15em;
+}
+.byline b {
+  font-size: 1.12em;
+  letter-spacing: -0.025em;
+}
+.byline p {
+  margin: 0.44em 0 0.72em;
+  font-size: 0.97em;
+  line-height: 1.27;
+}
+.byline small {
+  font-size: 0.82em;
   display: flex;
   align-items: center;
-  padding-top: 0.4em;
-  gap: 0.29em;
+  gap: 0.53em;
+  font-weight: 600;
 }
-.reactions button {
-  height: 1.72em;
-  min-width: 1.7em;
-  font-size: 1.25em;
-  background: #ffffff21;
+.byline small svg {
+  width: 1em;
+  height: 1em;
+}
+.reel .rail {
+  right: 0.34em;
+  bottom: 0.99em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.64em;
+}
+.rail button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  min-height: 2.95em;
+  width: 3.26em;
+}
+.rail button span,
+.comments button span {
+  font-size: 0.8em;
+}
+.rail .profile,
+.comments li > i {
+  background: linear-gradient(145deg, hsl(var(--hue) 77% 65%), hsl(calc(var(--hue) + 60) 78% 39%));
+  border: 2px solid white;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 1.24em;
+  font-style: normal;
+  height: 1.97em;
+  width: 1.97em;
   border-radius: 50%;
-  font-weight: 700;
-  line-height: 1;
+  color: white;
+  text-shadow: none;
 }
-.reactions button:first-child {
-  letter-spacing: 0;
-  gap: 0.29em;
-  background: transparent;
-  color: #fff;
-  margin-right: auto;
+.rail [data-reel='like'][aria-pressed='true'] svg,
+.comments [aria-pressed='true'] svg {
+  color: #ff2955;
 }
-.reactions button[aria-pressed='true'] {
-  color: #ff658d;
+.rail [data-reel='save'][aria-pressed='true'] svg {
+  color: #ffcd30;
 }
-.reactions button span {
-  font-size: 0.65em;
-  color: #fff;
-  text-transform: none;
+.rail [aria-pressed='true'] svg {
+  animation: tapBeat 0.26s ease;
 }
-.reactions > span {
-  font-size: 0.82em;
-  margin-right: 0.46em;
-}
-.reel .smoke {
-  animation: smoke 1.66s linear infinite;
-}
-.reel .blinkLight {
-  animation: signal 0.73s alternate infinite;
-}
-.reel .loadBar {
-  transform-origin: 86px 112px;
-  animation: loading 2.98s ease infinite;
-}
-.reel .bob {
-  animation: bob 1.24s ease-in-out alternate infinite;
-  transform-origin: 50% 75%;
-}
-.reel .bend {
-  transform-origin: 50% 53%;
-  animation: bend 1s ease-in-out alternate infinite;
-}
-@keyframes swiped {
-  from {
-    transform: translateY(45%);
-    opacity: 0.2;
-  }
-}
-@keyframes swipedBack {
-  from {
-    transform: translateY(-45%);
-    opacity: 0.2;
-  }
-}
-@keyframes smoke {
-  0% {
-    opacity: 0;
-    transform: translateY(36px);
-  }
+@keyframes tapBeat {
   50% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(13px, -44px);
+    transform: scale(1.34);
   }
 }
-@keyframes signal {
-  from {
-    opacity: 0.27;
+.reel .popHeart,
+.reel .mediaState,
+.reel .reelHint {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.reel .popHeart {
+  font-size: 3.6em;
+  color: #ff2761;
+  animation: heartUp 0.63s both;
+}
+@keyframes heartUp {
+  0% {
+    scale: 0.45;
+    opacity: 0.5;
   }
-  to {
+  35% {
+    scale: 1.2;
     opacity: 1;
-  }
-}
-@keyframes loading {
-  0% {
-    transform: scaleX(0.06);
-  }
-  56%,
-  100% {
-    transform: scaleX(1);
-  }
-}
-@keyframes bob {
-  0% {
-    transform: translateY(2px) rotate(3deg);
+    rotate: -15deg;
   }
   100% {
-    transform: translateY(-9px) rotate(-5deg);
+    translate: 0 -1em;
+    opacity: 0;
   }
 }
-@keyframes bend {
-  0% {
-    transform: rotate(-3deg);
+.reelHint {
+  border-radius: 1em;
+  background: #111e;
+  padding: 0.74em 0.9em;
+  font-weight: bold;
+  text-align: center;
+  width: max-content;
+  max-width: 84%;
+  font-size: 0.93em;
+}
+.mediaState {
+  border-radius: 50%;
+  padding: 0.88em;
+  background: #0007;
+}
+.reel .scrub {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #fff3;
+}
+.scrub i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: white;
+  transition: transform 0.19s linear;
+}
+.reel .comments {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 64%;
+  z-index: 3;
+  border-radius: 1.2em 1.2em 0 0;
+  background: #f7f7f9;
+  color: #11121b;
+  text-shadow: none;
+  display: flex;
+  flex-direction: column;
+  touch-action: pan-y;
+  box-shadow: 0 -1em 4em #0003;
+  animation: nextUp 0.16s ease-out;
+}
+.comments > div {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-height: 2.95em;
+  font-size: 0.95em;
+}
+.comments > div button {
+  font-size: 1.68em;
+  position: absolute;
+  right: 0.2em;
+  width: 1.8em;
+  height: 1.8em;
+}
+.comments ul {
+  padding: 0.2em 0.88em;
+  margin: 0;
+  list-style: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  flex: 1;
+  min-height: 0;
+}
+.comments li {
+  display: grid;
+  grid-template-columns: 2.32em minmax(0, 1fr) 2.18em;
+  gap: 0.45em;
+  align-items: start;
+  margin-bottom: 1em;
+}
+.comments li > i {
+  font-size: 1.05em;
+  border: 0;
+}
+.comments li b {
+  font-size: 0.86em;
+  color: #686875;
+}
+.comments p {
+  font-size: 0.95em;
+  line-height: 1.25;
+  margin: 0.12em 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.comments button[data-reel='reply'] {
+  font-size: 0.8em;
+  color: #686875;
+  padding: 0.17em 0;
+}
+.comments button[data-reel='remove'] {
+  font-size: 0.78em;
+  color: #94304d;
+  padding: 0.24em 0;
+}
+.comments li > button {
+  flex-direction: column;
+  color: #646477;
+  gap: 0.17em;
+  padding: 0.35em 0;
+}
+.comments li > button svg {
+  width: 1.16em;
+  height: 1.16em;
+  filter: none;
+}
+.comments form {
+  display: flex;
+  gap: 0.46em;
+  border-top: 1px solid #dddde5;
+  padding: 0.62em 0.7em;
+  background: white;
+  align-items: center;
+}
+.comments input {
+  flex: 1;
+  min-width: 0;
+  background: #eeeef3;
+  border-radius: 2em;
+  padding: 0.6em 0.84em;
+  color: #101118;
+  font-size: max(16px, 0.96em);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.comments form button {
+  border-radius: 50%;
+  background: #fd285b;
+  width: 2.35em;
+  height: 2.35em;
+  color: white;
+}
+.comments form button svg {
+  width: 1.34em;
+  height: 1.34em;
+  filter: none;
+}
+@media (max-height: 620px) and (min-aspect-ratio: 1/1) {
+  #hud #phone .device:has(.reelWell) {
+    width: min(96vw, 48em);
+    grid-template-columns: 1.18fr 1fr;
+    height: 96dvh;
+    gap: 0.54em 0.72em;
+    padding: 0.65em;
   }
-  70%,
-  100% {
-    transform: rotate(8deg) translateY(17px);
+  .reel .rail {
+    gap: 0.44em;
+  }
+  .reel .comments {
+    height: 78%;
+  }
+}
+@media (max-height: 360px) {
+  .reel .rail {
+    gap: 0.2em;
+    font-size: 0.92em;
+  }
+  .reel .hook {
+    font-size: 1.2em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reel,
+  .reel * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .reel .popHeart {
+    display: none;
   }
 }
 .stack b,
