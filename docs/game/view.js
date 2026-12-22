@@ -69,7 +69,9 @@ export class Scene {
     this.d=-1
     img.addEventListener('load',()=>this.d=-1)
     this.resize()
-    new ResizeObserver(()=>this.resize()).observe(canvas.parentElement)
+    new ResizeObserver(()=>{
+      if(this.resize()&&this.last)this.paint(...this.last)
+    }).observe(canvas.parentElement)
   }
   resize(){
     const el=this.canvas.parentElement
@@ -78,11 +80,16 @@ export class Scene {
     this.width=ratio<1.53 && innerHeight>innerWidth ? Math.max(635,Math.round(ratio*625)):W
     this.height=this.width===W?limit(Math.round(W/ratio),540,H):Math.min(H,Math.round(this.width/ratio))
     const r=limit(devicePixelRatio*el.clientWidth/this.width,1,2)
-    this.canvas.width=Math.round(this.width*r)
-    this.canvas.height=Math.round(this.height*r)
+    const width=Math.round(this.width*r),height=Math.round(this.height*r)
+    // Setting either attribute clears the backing store, even at the same size.
+    if(width===this.canvas.width&&height===this.canvas.height)return false
+    this.canvas.width=width
+    this.canvas.height=height
+    return true
   }
 
   paint(g,time,i) {
+    this.last=[g,time,i]
     const {c}=this
     if(this.d!==g.district){
       this.d=g.district;paintBase(this.base,g.map,img)

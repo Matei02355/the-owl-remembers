@@ -105,7 +105,7 @@ function start(mode,district=save.district,retry=false){
   dom.mode.textContent=modes[mode]+(mode==='daily'?' · '+config.key.slice(5):mode==='story'?' · '+(game.district+1)+' / 3':'')
   dom.district.textContent=districts[game.district].name
   dom.scoreLabel.textContent=game.rush?'Bank + bag':'Satchel'
-  scene.resize();audio.sound('start');refresh()
+  scene.resize();scene.paint(game,performance.now()/1000);audio.sound('start');refresh()
 }
 function score(){
   const g=game
