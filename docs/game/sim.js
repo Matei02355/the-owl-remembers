@@ -132,6 +132,7 @@ export class Heist {
   record() {
     const p=this.fox,o=this.owl
     this.frames.push({t:this.t,x:p.x,y:p.y,face:p.face,ox:o.x,oy:o.y,angle:o.angle,
+      step:p.step,moving:p.moving,hidden:p.hidden,danger:this.danger,noise:!!o.noise,left:this.left,score:this.bank+this.bag,
       lane:this.plan.lane,guess:this.plan.confidence,back:this.back,veil:this.veil>0,
       collected:this.map.items.reduce((bits,v,i)=>bits+(v.gone ? 1<<i : 0),0),banked:this.deliveries})
   }
