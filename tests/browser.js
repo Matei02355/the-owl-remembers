@@ -111,7 +111,7 @@ try {
   await until('.sheet', 'Backup sent')
   await shot('report')
   console.log(
-    'Chat predicted a prior open, Bit fixed Power, operator reconnected Network, timed Cooling and uploaded the backup'
+    'Radio explained the feed estimate, Bit fixed Power, operator reconnected Network, timed Cooling and uploaded the backup'
   )
   await act('retry')
   await until('#goal', 'Patch')
@@ -120,6 +120,15 @@ try {
   for (const mode of ['daily', 'endless']) {
     await click('[data-start="' + mode + '"]')
     await until('#eyebrow', mode === 'daily' ? 'Daily' : 'Overtime')
+    if (mode === 'daily') {
+      await press('r')
+      await go('Open')
+    } else {
+      await page.keyboard.down('w')
+      await page.waitForTimeout(300)
+      await page.keyboard.up('w')
+      assert.equal(await $('.use').count(), 0, 'Previous station prompt leaked into Overtime')
+    }
     await press('Escape')
     await act('menu')
   }
@@ -141,7 +150,7 @@ try {
   }
   await $('#tablet').waitFor({ state: 'hidden' })
   await until('#checklist', '✓ Power')
-  console.log('Retry, Daily, Overtime, route selection and manual power switches passed')
+  console.log('Retry, Daily to Overtime prompt reset, route selection and manual power switches passed')
   await page.close()
   page = await open(true)
   await shot('touch-menu')

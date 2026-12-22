@@ -124,6 +124,7 @@ function start(mode) {
   renderTo(el.phone, '')
   renderTo(el.tablet, '')
   renderTo(el.pings, '')
+  renderTo(el.callout, '')
   tabletHash = phoneHash = lastPrompt = cachedBoard = ''
   currentPing = null
   lookAt = null
@@ -131,6 +132,7 @@ function start(mode) {
   lastAlarm = 0
   el.eyebrow.textContent = modeNames[mode] + '   /   ' + (game.daily ? game.day : 'HALL 07')
   steering = false
+  steered = -1
   text(el.walk, touch() ? 'Swipe to look' : 'WASD move  ·  Drag to look  ·  Shift run')
   at = performance.now()
   ambience(0.6)
