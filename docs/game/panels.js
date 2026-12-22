@@ -17,15 +17,19 @@ const close='<button class="round close" aria-label="Close" data-go="close">'+ic
 export function guide(touch){
   return close+head('Field guide','One task tonight')+
     list('gem','Steal the shard.','Move right from home, then bring the blue crystal back left before time runs out. '+(touch?'Drag the stick to move. Tap Focus.':'Use WASD or arrows. Press Space for Focus.'))+
-    list('ping','Pings are tempting.','Each one gives 50 points but steals 5 seconds and draws the owl. Gold stars are safe.')+
+    list('ping','Pings are tempting.','Each one gives 50 points but steals 5 seconds and draws the owl. Gold stars are safe. Finish without opening a ping for a 60-point bonus.')+
     list('focus','Mute the noise.','Focus hides and speeds you up for 1.6s. Touch a ping while focused to gain 2s instead. Recharge takes 4.8s from activation.')+
     list('owl','Break the habit.','The owl learns which bridges you take. Escape its light within half a second. Hide on crescent tiles or take another bridge.')+
     primary('close','Got it','check')
 }
+function badges(mask,detail=false){
+  return '<span class="badges">'+['Delivered','No pings opened','4+ stars'].map((name,i)=>'<span class="'+(mask&(1<<i)?'lit':'')+'" aria-label="'+name+(mask&(1<<i)?' earned':' unearned')+'">'+icon('star')+(detail?name:'')+'</span>').join('')+'</span>'
+}
+
 export function mapPanel(save){
   return close+head('Story mode','Choose a district')+
-    districts.map((d,i)=>'<button data-go="district'+i+'" class="district zone'+i+'"><div class="emblem">'+icon(['home','ping','focus'][i])+'</div><div><h3>'+d.name+'</h3><p>'+d.tip+'</p><small>'+d.time+'s  ·  '+(save.best[i]?'Best '+save.best[i]:'Uncleared')+'</small></div>'+icon('play')+'</button>').join('')+
-    '<p class="fine">Choose any district to start. Midnight Rush uses your last story district.</p>'
+    districts.map((d,i)=>'<button data-go="district'+i+'" class="district zone'+i+'"><div class="emblem">'+icon(['home','ping','focus'][i])+'</div><div><h3>'+d.name+badges(save.badges[i])+'</h3><p>'+d.tip+'</p><small>'+d.time+'s  ·  '+(save.best[i]?'Best '+save.best[i]:'Uncleared')+'</small></div>'+icon('play')+'</button>').join('')+
+    '<p class="fine">Earn a mark for delivery, opening no pings and collecting 4 stars. Rush uses your last district.</p>'
 }
 function chart(memory,district) {
   const pred=memory.predict({district})
@@ -67,15 +71,18 @@ function learned(g){
   return line+' You took '+routes[first.actual]+'. '+(next.lane<0?'It’s still learning your routes.':'It now expects '+routes[next.lane]+' ('+Math.round(100*next.confidence)+'%) on your next trip out.')
 }
 
-export function results(g,record){
-  const title=g.rush?'Midnight tolls':g.won?'Shard delivered':g.reason==='caught'?'Caught in the light':'Out of time'
+export function results(g,record,save){
+  const complete=g.mode==='story'&&g.district===2&&save.best.every(n=>n>0)
+  const title=g.rush?'Midnight tolls':g.won?complete?'The city sleeps':'Shard delivered':g.reason==='caught'?'Caught in the light':'Out of time'
   const medal=g.won?'star':'owl'
   const top=modes[g.mode]+' · '+districts[g.district].name
   const story=g.mode==='story',next=(g.district+1)%3
   const action=story&&g.won&&g.district<2?primary('district'+next,'Next · '+districts[next].name,'play'):primary('retry',g.rush?'Rush again':'One more try','replay')
   return '<div class="medal">'+icon(medal)+'</div>'+head(top,title)+
     stats(mini(g.bank,record?'New best':'Banked'),mini(g.rush?g.deliveries:Math.ceil(g.left)+(g.left?'s':''),g.rush?'Hauls':'Time left'),mini(g.mutes,'Muted'),mini(g.pings,'Opened'))+
-    '<p>'+learned(g)+'</p>'+action+
+    (story&&g.won?badges(g.badges,true):'')+
+    (g.bonus&&!g.rush?'<strong class="quiet-bonus">Quiet delivery &nbsp; +60</strong>':'')+
+    '<p>'+(complete&&g.won?'Three shards light the desk. Your work is done. ':'')+learned(g)+'</p>'+action+
     row(...(story&&g.won&&g.district<2?[btn('retry','Rematch','replay')]:[]),btn('replay','Watch replay','play'))+
     row(exit(),btn('share','Share owl','share','link'))
 }

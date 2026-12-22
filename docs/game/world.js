@@ -59,12 +59,15 @@ export function createMap(district, seed, mode) {
   const shift = mode==='daily'||mode==='rush' ? Math.floor(rng()*spots.length) : 0
   const pings=Array.from({length:district+3},(_,i)=>{
     const spot=(i+shift)%spots.length, [x,y]=spots[spot]
-    return {x,y,id:i,kind:'ping',label:['Group chat','New like','One more clip','New reply','Mention','New post','Inbox','New video'][spot]}
+    return {x,y,id:i,kind:'ping',snippet:['You in?','See who liked it','Just 10 seconds','Read it now?','They tagged you','Tap to see','Check your inbox','Watch now?'][spot],label:['Group chat','New like','One more clip','New reply','Mention','New post','Inbox','New video'][spot]}
   })
   const items=stars.map(([x,y],id)=>({x,y,id,kind:'star'})).concat(pings)
+  // Today's key replaces a star at an entrance to the north or south bridge.
+  const keyIndex=mode==='daily' ? [0,2,5,7][Math.floor(rng()*4)] : -1
+  if(keyIndex>=0)items[keyIndex].kind='key'
   const shadows=[{x:274,y:440},{x:925,y:253}]
   const gates = district===1 ? [{x:510,y:345},{x:690,y:345}] : []
-  return {district,rects,items,gates,shadows}
+  return {district,rects,items,gates,shadows,keyIndex}
 }
 export const gateClosed=(i,time)=> (time+i*2.7)%5.4 < 2.25
 export function onRoof(rects,x,y,margin=8) {

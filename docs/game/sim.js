@@ -26,6 +26,7 @@ export class Heist {
     this.bank=0; this.deliveries=0; this.snares=0
     this.pings=0; this.mutes=0; this.plumes=0
     this.events=[]; this.choices=[]; this.frames=[]; this.ticks=0
+    this.unlocked=mode!=='daily'
     this.last=-1
     this.resetLeg()
     this.record()
@@ -36,7 +37,7 @@ export class Heist {
     const low=this.mode==='daily' && (this.seed&1)
     this.perch=low ? 2 : 0
     this.owl={x:633,y:lanes[this.perch],angle:Math.PI,target:-1,noise:null,watch:0}
-    this.back=false; this.stars=0; this.bag=0
+    this.back=false; this.stars=0; this.bag=0; this.opened=0
     this.veil=0; this.cooldown=0; this.danger=0; this.wasPing=false
     this.startWatch()
   }
@@ -67,7 +68,10 @@ export class Heist {
 
   pickup(item) {
     item.gone=true
-    if (item.kind==='star') {
+    if(item.kind==='key'){
+      this.unlocked=true
+      this.emit('key','Vault unlocked',amber,item.x,item.y)
+    }else if (item.kind==='star') {
       this.stars++; this.plumes++
       const points=this.rush ? 15*this.stars : 25
       this.bag+=points
@@ -76,10 +80,10 @@ export class Heist {
       this.mutes++; this.left=Math.min(this.total,this.left+2)
       this.emit('mute','Muted  +2s',teal,item.x,item.y)
     } else {
-      this.pings++; this.bag+=50; this.left=Math.max(0,this.left-5)
+      this.pings++; this.opened++; this.bag+=50; this.left=Math.max(0,this.left-5)
       this.wasPing=true
       this.owl.noise={x:item.x,y:item.y,until:this.t+1.6}
-      this.emit('ping',item.label+'  −5s',red,item.x,item.y)
+      this.emit('ping',item.label+'   +50  −5s',red,item.x,item.y)
     }
   }
 
@@ -120,21 +124,23 @@ export class Heist {
   }
 
   bankLoot(){
-    const earned=100+this.bag+(this.rush ? 0 : Math.ceil(this.left)*5)
+    // A high-value interruption still tempts a player chasing every point.
+    this.bonus=this.opened===0 ? 60 : 0
+    const earned=100+this.bag+this.bonus+(this.rush ? 0 : Math.ceil(this.left)*5)
     this.bank+=earned;this.deliveries++
     if(!this.rush){this.finish('home');return}
     this.emit('bank','Banked  +'+earned,teal)
     this.map=createMap(this.district,this.seed+this.deliveries,'rush')
-    this.back=false;this.bag=0;this.stars=0
+    this.back=false;this.bag=0;this.stars=0;this.opened=0
     this.startWatch()
   }
 
   record() {
     const p=this.fox,o=this.owl
     this.frames.push({t:this.t,x:p.x,y:p.y,face:p.face,ox:o.x,oy:o.y,angle:o.angle,
-      step:p.step,moving:p.moving,hidden:p.hidden,danger:this.danger,noise:!!o.noise,left:this.left,score:this.bank+this.bag,
+      step:p.step,moving:p.moving,hidden:p.hidden,danger:this.danger,noise:!!o.noise,watch:(!o.watch||this.t<o.watch),left:this.left,score:this.bank+this.bag,
       lane:this.plan.lane,guess:this.plan.confidence,back:this.back,veil:this.veil>0,
-      collected:this.map.items.reduce((bits,v,i)=>bits+(v.gone ? 1<<i : 0),0),banked:this.deliveries})
+      unlocked:this.unlocked,collected:this.map.items.reduce((bits,v,i)=>bits+(v.gone ? 1<<i : 0),0),banked:this.deliveries})
   }
 
   // Bounded physics steps keep a dash from clipping through a thin gate.
@@ -188,7 +194,7 @@ export class Heist {
       this.resetLeg()
       this.emit('loss','Caught  −3s',red)
     }
-    if(!this.back && dist(p,vault)<48){
+    if(this.unlocked && !this.back && dist(p,vault)<48){
       this.back=true
       this.startWatch()
       this.emit('shard','Return home',teal)
@@ -199,6 +205,11 @@ export class Heist {
       this.record()
       this.ticks=this.t+.05
     }
+  }
+
+  get badges(){
+    if(!this.won || this.mode!=='story')return 0
+    return 1 | (this.pings===0?2:0) | (this.plumes>=4?4:0)
   }
 
   get forecast(){

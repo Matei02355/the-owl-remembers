@@ -55,3 +55,17 @@ input{width:100%;border:1px solid var(--rule);padding:1em;color:var(--aqua);bord
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
+.badges{display:inline-flex;align-items:center;justify-content:center;gap:.9em}
+.badges>span{display:flex;align-items:center;color:#95a3be;font-size:.81em;font-weight:700;gap:.23em;white-space:nowrap}
+.badges svg{width:1.3em;height:1.3em;fill:none;color:inherit}
+.badges :not(.lit) svg path{fill:transparent;stroke-width:1.7}
+.badges .lit{color:var(--gold)}
+h3 .badges{vertical-align:middle;line-height:1;margin-left:.45em;gap:0}
+h3 .badges svg{width:.95em;height:.95em}
+.quiet-bonus{color:var(--aqua);font-size:.92em;letter-spacing:.04em}
+.predicted{color:var(--gold)}
+@media(max-height:500px){
+  article:has(.medal){gap:.38em}
+  article:has(.medal) .soft{padding:.52em}
+}
+@media(max-width:480px){.badges{gap:.47em}.badges>span{font-size:.72em}.district h3{font-size:1.03em}h3 .badges{gap:0}}

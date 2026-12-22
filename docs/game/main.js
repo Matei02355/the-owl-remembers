@@ -15,11 +15,12 @@ const dialog=$('dialog'),article=$('article'),scene=new Scene(dom.world)
 const touch=()=>matchMedia('(pointer:coarse),(max-width:720px)').matches
 const keys=new Set()
 const key='owl.city.v1'
-const initial=()=>({best:[0,0,0],rush:0,day:'',daily:0,wins:0,district:0,muted:false})
+const initial=()=>({best:[0,0,0],badges:[0,0,0],rush:0,day:'',daily:0,wins:0,district:0,muted:false})
 function load(){
   try{
     const s=JSON.parse(localStorage.getItem(key))
     if(!s||!Array.isArray(s.best)||s.best.length!==3||![...s.best,s.rush,s.daily,s.wins,s.district].every(v=>Number.isSafeInteger(v)&&v>=0)||s.district>2)return initial()
+    if(!Array.isArray(s.badges)||s.badges.length!==3||s.badges.some(n=>!Number.isInteger(n)||n<0||n>7))s.badges=s.best.map(v=>v>0?1:0)
     return s
   }catch{return initial()}
 }
@@ -70,7 +71,7 @@ function hide(){
   document.activeElement?.blur()
 }
 function memoryPanel(){show('memory',panels.journal(save,memory,save.district))}
-function endPanel(){show('end',panels.results(game,record))}
+function endPanel(){show('end',panels.results(game,record,save))}
 function pause(){if(game && game.state!=='end'&&!replay)show('pause',panels.pausePanel(game))}
 function resume(){
   if(screen==='end')return menu()
@@ -101,7 +102,7 @@ function start(mode,district=save.district,retry=false){
   replay=null;finishDelay=0;record=false
   dom.play.hidden=false;dom.cover.hidden=true;dom.film.hidden=true
   hide()
-  dom.mode.textContent=modes[mode]+(mode==='daily'?' · '+config.key.slice(5):'')
+  dom.mode.textContent=modes[mode]+(mode==='daily'?' · '+config.key.slice(5):mode==='story'?' · '+(game.district+1)+' / 3':'')
   dom.district.textContent=districts[game.district].name
   dom.scoreLabel.textContent=game.rush?'Bank + bag':'Satchel'
   scene.resize();audio.sound('start');refresh()
@@ -110,6 +111,7 @@ function score(){
   const g=game
   if(g.won){
     if(g.mode==='story'){
+      save.badges[g.district]|=g.badges
       record=g.bank>save.best[g.district]
       if(record)save.best[g.district]=g.bank
     }else if(g.mode==='rush'){
@@ -151,13 +153,15 @@ function write(el,s){if(el.textContent!==String(s))el.textContent=s}
 function refresh(frame){
   const g=game
   const left=frame?frame.left:g.left,back=frame?frame.back:g.back
-  write(dom.goal,back?'Bring the shard home  ←':g.rush?'Collect & return  →':'Steal the shard  →')
+  const locked=frame?!frame.unlocked:!g.unlocked
+  write(dom.goal,locked?(g.map.items[g.map.keyIndex].y<345?'Get the north key ↑':'Get the south key ↓'):back?'Bring the shard home  ←':g.rush?'Collect & return  →':'Steal the shard  →')
   write(dom.seconds,Math.ceil(left)+'s')
   write(dom.score,frame?frame.score:g.bank+g.bag)
   $('.meter i').style.width=(left*100/g.total)+'%'
   $('.objective').classList.toggle('low',left<9)
   if(frame)return
   write(dom.forecast,g.forecast)
+  dom.forecast.classList.toggle('predicted',g.plan.lane!==-1&&g.forecast.includes('%'))
   dom.focus.classList.toggle('active',g.veil>0)
   dom.focus.style.setProperty('--charge',100*(1-g.cooldown/COOLDOWN)+'%')
   write(dom.focusState,g.veil?'Hidden':g.cooldown?g.cooldown.toFixed(1)+'s':'Focus')
@@ -166,6 +170,7 @@ function refresh(frame){
   else if(g.fox.hidden)hint='Safe in the shadows'
   else if(g.veil>0)hint='Pings muted  ·  +2s each'
   else if(g.state==='ready')hint=touch()?'Drag to move · Tap Focus':'<kbd>WASD</kbd> or <kbd>↑←↓→</kbd> to move'
+  else if(locked)hint='Grab the gold key before the shard'
   else if(g.rush)hint='Hauls '+g.deliveries+'  ·  Bag +'+g.bag+'  ·  Caught '+g.snares
   else if(g.back)hint='Return to the lit desk on the left'
   else if(g.district===1)hint='Watch the changing gates'

@@ -120,6 +120,20 @@ export function shard(c,x,y,t){
   c.restore()
 }
 
+export function vaultKey(c,x,y,t){
+  const {oval,glow,line,star}=ink(c)
+  c.save()
+  c.translate(x,y+3*Math.sin(3*t));c.rotate(-.8)
+  glow(0,0,50,'#f8bb2ecc')
+  for(const [color,w] of [['#361b2c',11],['#ffb526',7],['#fff2a1',3]]){
+    line([0,-4,0,20,10,20],color,w)
+    line([0,11,7,11],color,w)
+    oval(0,-12,10,10,null,color,w)
+  }
+  star(6,-18,8,'white')
+  c.restore()
+}
+
 export function ping(c,x,y,t,id,muted){
   const {oval,glow,rect,poly,line}=ink(c)
   const color=muted?'#68eace':'#ff5166'

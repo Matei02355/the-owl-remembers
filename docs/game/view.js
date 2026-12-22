@@ -1,7 +1,7 @@
 import {W,H,lanes,limit,createMap} from './world.js'
 import {ink,tau} from './draw.js'
 import {paintBase,animateCity} from './city.js'
-import {fox,owl,beam,ping,shard} from './actors.js'
+import {fox,owl,beam,ping,shard,vaultKey} from './actors.js'
 
 export const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const img=new Image()
@@ -95,6 +95,8 @@ export class Scene {
     const blink=reduced?0:t
     const back=frame?frame.back:g.back,veil=frame?frame.veil:g.veil
     const danger=frame?frame.danger:g.danger
+    const locked=frame?!frame.unlocked:!g.unlocked
+    const key=locked?map.items[map.keyIndex]:null
     const {oval,rect,line,glow,poly,star,text}=ink(c)
     const w=this.width,h=this.height,offset=limit(p.x-w/2,0,W-w),top=(H-h)*.5
     c.setTransform(this.canvas.width/w,0,0,this.canvas.height/h,0,0)
@@ -103,7 +105,7 @@ export class Scene {
     c.drawImage(this.base,0,0,W,H)
     animateCity(c,map,playTime,reduced)
     const plan=frame?frame.lane:g.plan.lane
-    if(plan>=0 && (frame || !g.owl.watch || g.t<g.owl.watch)){
+    if(plan>=0 && (frame ? frame.watch : !g.owl.watch || g.t<g.owl.watch)){
       const y=lanes[plan]
       c.save();c.globalAlpha=.45+.16*Math.sin(blink*5)
       rect(444,y-32,312,64,15,'#ff994a2c','#ffbe65',2.4)
@@ -116,27 +118,34 @@ export class Scene {
       if(frame?frame.collected&(1<<idx):item.gone)continue
       const {x,y,id}=item
       if(item.kind==='ping')ping(c,x,y,blink,id,veil>0)
-      else {
+      else if(item.kind==='key'){
+        vaultKey(c,x,y,blink)
+        label(c,'Key',x,y+(y>345?-49:49),gold,17)
+      }else {
         const yy=y+3*Math.sin(blink*3+id)
         glow(x,yy,26,'#ffba288e')
         star(x,yy,15,'#f3a322');star(x,yy,11,'#fff5b4')
         star(x+7,yy-8,3,'#fff5d1')
       }
     }
-    const target=back?125:1075
-    oval(target,346,40,22,'#43fdff25','#8bf9f9b5',1.6)
-    if(!back)shard(c,1075,341,blink)
+    const target=locked?key.x:back?125:1075
+    if(!locked)oval(target,346,40,22,'#43fdff25','#8bf9f9b5',1.6)
+    if(!back){
+      c.save();if(locked)c.globalAlpha=.35
+      shard(c,1075,341,blink)
+      c.restore()
+    }
     for(const x of [125,1075]){
       const active=target===x
-      label(c,x===125?'Home':'Moon shard',x,151,active?teal:gold,17)
+      label(c,x===125?'Home':locked?'Locked':'Moon shard',x,151,active?teal:gold,17)
       if(active){
         const y=183+3*Math.sin(blink*4)
         poly([x-8,y-6,x,y-3,x+8,y-6,x,y+3],teal)
       }
     }
     if(w<W){
-      const edge=back?offset+46:offset+w-46
-      if(Math.abs(target-offset-w/2)>w/2-50)label(c,back?'‹ Home':'Shard ›',edge,260,teal,16)
+      const onLeft=target<offset+w/2,edge=onLeft?offset+46:offset+w-46
+      if(Math.abs(target-offset-w/2)>w/2-50)label(c,locked?(onLeft?'‹ Key':'Key ›'):back?'‹ Home':'Shard ›',edge,260,teal,16)
     }
     owl(c,o,blink,danger>0||!!o.noise)
     fox(c,p,blink,veil,back)
@@ -154,9 +163,20 @@ export class Scene {
       fg.addColorStop(0,'#ff274900');fg.addColorStop(1,'#ff1a3955')
       c.globalAlpha=danger;c.fillStyle=fg;c.fillRect(offset,top,w,h);c.globalAlpha=1
     }
+    if(!frame && g.state==='live' && !danger && !veil && !p.hidden){
+      const lure=map.items.find(item=>item.kind==='ping'&&!item.gone&&Math.hypot(item.x-p.x,item.y-p.y)<189)
+      if(lure){
+        const x=limit(lure.x,offset+135,offset+w-135),y=lure.y+(lure.y>420?-53:52)
+        label(c,lure.label+' · '+lure.snippet,x,y,'#ffb0b9',15)
+      }
+    }
     if(!frame && g.state==='ready'){
       label(c,'You',125,388,gold,15)
       if(g.mode==='story'&&g.district===0)label(c,'Group chat  −5s',393,402,'#ffacb3',15)
+      if(w===W){
+        const task=g.rush?'Bank as many shards as you can':g.mode==='daily'?'Find today’s key, then steal the shard.':g.mode==='rival'?'Outwit your friend’s owl':['One task left. Mute pings with Focus.','Time your run through the market gates.','Focus cuts through the currents.'][g.district]
+        label(c,task,600,g.district===2?404:436,gold,15)
+      }
     }
     if(p.hidden)label(c,'Hidden',p.x,p.y-66,teal)
     if(!frame)for(const e of g.events){
